@@ -30,7 +30,7 @@ from . import kurallar
 from .models import (
     DONEMLI_BELGE_TURLERI, OGRENCI_BELGE_TURLERI, AkademikDonem, AnaDalGanoKaydi, Belge, BelgeDurumu,
     BelgeIstegi, BelgeTuru, DenemeDurumu, Ders, DersDenemesi, DersTalebi, DersTuru, DonemTuru, HarfNotu,
-    IslemKaydi, KayitDurumu, KuralAyari, KuralUyarisi, Mesaj, NotGirisi, Ogrenci, OgrenciDers, OnayDurumu, Protokol,
+    IslemKaydi, KayitDurumu, KuralAyari, KuralUyarisi, Mesaj, NotGirisi, Ogrenci, OgrenciDers, OnayDurumu, OzelNot, Protokol,
     ProtokolDersi, TalepDurumu,
 )
 
@@ -756,6 +756,19 @@ def belge_reddet(kullanici, belge, gerekce):
     islem_kaydet(kullanici, 'belge_reddet', belge, eski=eski,
                  yeni=_deger(belge, ['durum']), aciklama=belge.red_gerekcesi)
     return belge
+
+
+def ozel_not_ekle(kullanici, ogrenci, metin):
+    """Koordinatörün öğrenciye görünmeyen iç notu."""
+    _koordinator_olmali(kullanici)
+    metin = (metin or '').strip()
+    if not metin:
+        raise IslemHatasi('Not boş olamaz.')
+    if len(metin) > 2000:
+        raise IslemHatasi('Not en fazla 2000 karakter olabilir.')
+    ozel_not = OzelNot.objects.create(ogrenci=ogrenci, yazan=kullanici, metin=metin)
+    islem_kaydet(kullanici, 'ozel_not_ekle', ozel_not, yeni={'ogrenci': ogrenci.ogrenci_no, 'metin': metin})
+    return ozel_not
 
 
 # ---------------------------------------------------------------------------

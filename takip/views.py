@@ -20,7 +20,7 @@ from . import kurallar, services
 from .forms import (
     BelgeIstegiForm, BelgeYukleForm, DenemeDuzeltForm, DenemeForm, DersForm, DersSecForm, GanoForm,
     IstekYanitForm, KararForm, KoordinatorBelgeForm, KuralAyariForm, ListeyeDersEkleForm, MesajForm, OgrenciEkleForm,
-    TalepForm,
+    OzelNotForm, TalepForm,
 )
 from .models import (
     Belge, BelgeDurumu, BelgeIstegi, BelgeTuru, Ders, DersDenemesi, DersTalebi, HarfNotu, IslemKaydi,
@@ -103,10 +103,12 @@ def _ogrenci_detay_sayfasi(request, ogrenci, **formlar):
     baglam['istekler'] = ogrenci.belge_istekleri.select_related('donem', 'belge', 'isteyen')
     baglam.update(_uyari_baglami(ogrenci))
     baglam['mesaj_sayisi'] = ogrenci.mesajlar.count()
+    baglam['ozel_notlar'] = ogrenci.ozel_notlar.select_related('yazan')
     if request.user.rol == KOORD:
         donemler = services.belge_donemleri(ogrenci)
         baglam['gano_form'] = formlar.get('gano_form') or GanoForm()
         baglam['liste_form'] = formlar.get('liste_form') or ListeyeDersEkleForm()
+        baglam['ozel_not_form'] = formlar.get('ozel_not_form') or OzelNotForm()
         baglam['belge_form'] = formlar.get('belge_form') or KoordinatorBelgeForm(donemler=donemler)
         baglam['istek_form'] = formlar.get('istek_form') or BelgeIstegiForm(donemler=donemler)
         baglam['karar_form'] = formlar.get('karar_form') or KararForm(
@@ -147,6 +149,22 @@ def gano_gir(request, pk):
             messages.success(request, f'{donem} GANO kaydı eklendi.')
             return redirect('ogrenci_detay', pk=ogrenci.pk)
     return _ogrenci_detay_sayfasi(request, ogrenci, gano_form=form)
+
+
+@require_POST
+@rol_gerekli(KOORD)
+def ozel_not_ekle(request, pk):
+    ogrenci = get_object_or_404(Ogrenci, pk=pk)
+    form = OzelNotForm(request.POST)
+    if form.is_valid():
+        try:
+            services.ozel_not_ekle(request.user, ogrenci, form.cleaned_data['metin'])
+        except services.IslemHatasi as hata:
+            form.add_error(None, str(hata))
+        else:
+            messages.success(request, 'Özel not eklendi.')
+            return redirect('ogrenci_detay', pk=ogrenci.pk)
+    return _ogrenci_detay_sayfasi(request, ogrenci, ozel_not_form=form)
 
 
 @require_POST

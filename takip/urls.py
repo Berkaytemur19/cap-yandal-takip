@@ -21,6 +21,7 @@ urlpatterns = [
     path('ogrenciler/yeni/', views.ogrenci_ekle, name='ogrenci_ekle'),
     path('ogrenciler/<int:pk>/', views.ogrenci_detay, name='ogrenci_detay'),
     path('ogrenciler/<int:pk>/gano/', views.gano_gir, name='gano_gir'),
+    path('ogrenciler/<int:pk>/ozel-not/', views.ozel_not_ekle, name='ozel_not_ekle'),
     path('ogrenciler/<int:pk>/liste-ekle/', views.listeye_ders_ekle, name='listeye_ders_ekle'),
     path('liste/<int:pk>/', views.kalem_detay, name='kalem_detay'),
     path('liste/<int:pk>/cikar/', views.listeden_cikar, name='listeden_cikar'),

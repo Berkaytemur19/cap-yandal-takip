@@ -566,6 +566,39 @@ class Mesaj(SilinmezModel):
         super().save(*args, **kwargs)
 
 
+class OzelNotDegistirilemez(Exception):
+    """Yazılmış özel notun içeriği değiştirilmeye çalışıldı."""
+
+
+class OzelNot(SilinmezModel):
+    """Koordinatörün öğrenci hakkındaki iç notu. Öğrenci hiçbir ekranda göremez.
+
+    Koordinatör yazar, bölüm başkanı okur. Yazıldıktan sonra değiştirilemez ve silinemez;
+    düzeltme yeni not eklenerek yapılır.
+    """
+
+    ogrenci = models.ForeignKey(Ogrenci, on_delete=models.PROTECT, related_name='ozel_notlar')
+    yazan = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    metin = models.TextField()
+
+    DEGISMEZ_ALANLAR = ['ogrenci_id', 'yazan_id', 'metin']
+
+    class Meta:
+        verbose_name = 'Özel not'
+        verbose_name_plural = 'Özel notlar'
+        ordering = ['-olusturulma', '-pk']
+
+    def __str__(self):
+        return f'{self.ogrenci.ogrenci_no} — {self.metin[:40]}'
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            eski = OzelNot.objects.filter(pk=self.pk).values(*self.DEGISMEZ_ALANLAR).first()
+            if eski and any(eski[a] != getattr(self, a) for a in self.DEGISMEZ_ALANLAR):
+                raise OzelNotDegistirilemez('Yazılmış özel not değiştirilemez.')
+        super().save(*args, **kwargs)
+
+
 # ---------------------------------------------------------------------------
 # Dönem sonu not girişi
 # ---------------------------------------------------------------------------

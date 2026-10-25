@@ -162,6 +162,10 @@ class GanoForm(BootstrapMixin, DonemAlanlariMixin):
     )
 
 
+class OzelNotForm(BootstrapMixin, forms.Form):
+    metin = forms.CharField(label='Not', max_length=2000, widget=forms.Textarea(attrs={'rows': 2}))
+
+
 class ListeyeDersEkleForm(BootstrapMixin, forms.Form):
     ders = forms.ModelChoiceField(label='Katalogdaki ders', queryset=Ders.objects.filter(aktif=True))
     yariyil = forms.IntegerField(label='Önerilen yarıyıl', min_value=1, max_value=8, required=False)
