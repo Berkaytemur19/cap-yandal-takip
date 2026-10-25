@@ -193,7 +193,7 @@ cd ~/cap-yandal-takip && git pull
 ```
 ardından Web sekmesinde **Reload**.
 
-- Ayarlar `.env` dosyasından okunur (`.env.ornek`'e bakın). `DJANGO_DEBUG=0` iken gizli anahtar tanımlanmamışsa uygulama açılmaz.
+- Ayarlar `.env` dosyasından okunur (`.env.ornek`'e bakın). `DJANGO_DEBUG=0` iken gizli anahtar tanımlanmamışsa uygulama açılmaz. `DJANGO_KORUNAN_HESAPLAR`'daki ortak demo hesaplarının şifresi uygulamadan değiştirilemez.
 - `seed_demo --canli` yalnızca sentetik verili demo sunucusu içindir: herkesin bildiği `Demo.2026` şifresini kullanır.
 - Ücretsiz hesapta web uygulaması 3 ayda bir Web sekmesinden uzatılmalıdır.
 - Tarihe bağlı kurallar (ders almama, azami süre) için **Tasks** sekmesine günlük görev eklenebilir:

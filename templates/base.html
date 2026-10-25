@@ -42,7 +42,8 @@
           <li class="nav-item"><a class="nav-link" href="{% url 'benim_mesajlarim' %}">Mesajlarım{% if okunmamis_mesaj %} <span class="badge rounded-pill bg-danger" title="okunmamış mesaj">{{ okunmamis_mesaj }}</span>{% endif %}</a></li>
         {% endif %}
       </ul>
-      <span class="navbar-text me-3 small">{{ user.get_full_name|default:user.username }} · {{ user.get_rol_display }}</span>
+      <span class="navbar-text me-2 small">{{ user.get_full_name|default:user.username }} · {{ user.get_rol_display }}</span>
+      <a class="btn btn-sm btn-outline-light me-2" href="{% url 'sifre_degistir' %}">Şifre</a>
       <form method="post" action="{% url 'cikis' %}">
         {% csrf_token %}
         <button class="btn btn-sm btn-outline-light">Çıkış</button>

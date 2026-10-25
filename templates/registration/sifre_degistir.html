@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block baslik %}Şifre değiştir · ÇAP / Yandal Takip{% endblock %}
+{% block icerik %}
+<div class="row justify-content-center">
+  <div class="col-md-6 col-lg-5">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-3">Şifre değiştir</h1>
+        {% if korunuyor %}
+          <div class="alert alert-info small mb-0">
+            Bu, herkesin kullandığı ortak bir demo hesabıdır; diğer kullanıcılar dışarıda kalmasın diye
+            şifresi değiştirilemez. Gerçek hesaplarda bu sayfadan eski şifrenizi girip yenisini belirlersiniz.
+          </div>
+        {% else %}
+          <form method="post" novalidate>
+            {% csrf_token %}
+            {% for alan in form %}
+              <div class="mb-3">
+                <label class="form-label" for="{{ alan.id_for_label }}">{{ alan.label }}</label>
+                <input class="form-control{% if alan.errors %} is-invalid{% endif %}" type="password"
+                       name="{{ alan.html_name }}" id="{{ alan.id_for_label }}" required
+                       autocomplete="{% if forloop.first %}current-password{% else %}new-password{% endif %}">
+                {% for hata in alan.errors %}<div class="invalid-feedback">{{ hata }}</div>{% endfor %}
+                {% if alan.name == 'new_password1' %}
+                  <div class="form-text">En az 8 karakter; yalnızca rakam veya çok yaygın bir şifre olamaz,
+                    kullanıcı adınıza benzememeli.</div>
+                {% endif %}
+              </div>
+            {% endfor %}
+            <button class="btn btn-primary">Şifreyi değiştir</button>
+            <a class="btn btn-link" href="{% url 'ana_sayfa' %}">Vazgeç</a>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

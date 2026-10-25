@@ -33,6 +33,12 @@ PROXY_ARKASINDA = os.environ.get('DJANGO_PROXY_ARKASINDA', '0') == '1'
 if PROXY_ARKASINDA:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
+# Şifresi değiştirilemeyen hesaplar (virgülle ayrılmış kullanıcı adları). Canlı demoda
+# ortak test hesapları buraya yazılır; biri şifreyi değiştirip diğerlerini dışarıda bırakamasın.
+KORUNAN_HESAPLAR = {
+    h.strip() for h in os.environ.get('DJANGO_KORUNAN_HESAPLAR', '').split(',') if h.strip()
+}
+
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
