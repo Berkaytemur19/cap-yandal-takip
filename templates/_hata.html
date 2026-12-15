@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% comment %}Hata sayfalarının ortak kalıbı. Teknik ayrıntı (yol, kod satırı, istisna) hiçbir zaman gösterilmez.{% endcomment %}
+{% block baslik %}{% block hata_baslik %}{% endblock %} · ÇAP / Yandal Takip{% endblock %}
+{% block icerik %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-3">{% block hata_baslik_metin %}{% endblock %}</h1>
+        <p class="mb-4">{% block hata_aciklama %}{% endblock %}</p>
+        <a href="{% url 'ana_sayfa' %}" class="btn btn-primary">Ana sayfaya dön</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
