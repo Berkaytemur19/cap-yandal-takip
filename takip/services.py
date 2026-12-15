@@ -7,6 +7,8 @@
 """
 
 import hashlib
+import re
+import zlib
 import threading
 import secrets
 import uuid
@@ -669,6 +671,58 @@ def belge_deposu():
     return FileSystemStorage(location=settings.KORUMALI_DOSYA_KOKU)
 
 
+# PDF içinde çalıştırılabilir veya dışarıya bağlanan içerik anlamına gelen anahtarlar. Normal bir imzalı form,
+# transkript ya da taranmış belgede bulunmaz; bulunursa dosya reddedilir.
+PDF_TEHLIKELI_ANAHTARLAR = [
+    b'/JavaScript', b'/JS', b'/OpenAction', b'/AA', b'/Launch', b'/EmbeddedFile', b'/EmbeddedFiles', b'/RichMedia',
+    b'/XFA', b'/SubmitForm', b'/ImportData', b'/GoToR', b'/GoToE',
+]
+# Resim dosyasına gizlenmiş web/betik kodu (tarayıcıda açılırsa çalışabilecek "polyglot" dosyalar).
+RESIMDE_YASAK_IZLER = [b'<script', b'<html', b'<?php', b'<svg', b'<iframe', b'javascript:']
+
+
+def _pdf_adlarini_coz(veri):
+    """PDF adlarındaki #xx kodlamasını çözer: /J#61vaScript → /JavaScript (gizleme hilesine karşı)."""
+    return re.sub(rb'#([0-9A-Fa-f]{2})', lambda m: bytes([int(m.group(1), 16)]), veri)
+
+
+def _pdf_akislari(veri, sinir=40):
+    """Sıkıştırılmış (FlateDecode) akışların açılmış hali: anahtarlar nesne akışlarına saklanabilir."""
+    for i, m in enumerate(re.finditer(rb'stream\r?\n(.*?)\r?\nendstream', veri, re.S)):
+        if i >= sinir:
+            break
+        try:
+            yield zlib.decompressobj().decompress(m.group(1), 20 * 1024 * 1024)
+        except zlib.error:
+            continue
+
+
+def zararli_icerik_kontrolu(icerik, mime):
+    """Türü doğrulanmış dosyanın içeriğini tarar; zararlı olabilecek içerikte IslemHatasi fırlatır."""
+    if mime == 'application/pdf':
+        if not icerik.lstrip().startswith(b'%PDF-') or b'%%EOF' not in icerik[-2048:]:
+            raise IslemHatasi('PDF dosyası bozuk veya eksik.')
+        parcalar = [icerik, *_pdf_akislari(icerik)]
+        for parca in parcalar:
+            cozulmus = _pdf_adlarini_coz(parca)
+            for anahtar in PDF_TEHLIKELI_ANAHTARLAR:
+                if re.search(re.escape(anahtar) + rb'(?![A-Za-z])', cozulmus):
+                    raise IslemHatasi('PDF dosyası güvenlik nedeniyle kabul edilmedi: içinde çalıştırılabilir '
+                                      'içerik (betik, otomatik eylem veya gömülü dosya) var. Belgeyi yazdırıp '
+                                      'yeniden PDF olarak kaydederek yükleyin.')
+        return
+    kucuk = icerik.lower()
+    if any(iz in kucuk for iz in RESIMDE_YASAK_IZLER):
+        raise IslemHatasi('Resim dosyası güvenlik nedeniyle kabul edilmedi: içinde kod bulunuyor.')
+    if mime == 'image/png':
+        son = icerik.rfind(b'IEND')
+        if son == -1 or len(icerik) - (son + 8) > 0:
+            raise IslemHatasi('PNG dosyası güvenlik nedeniyle kabul edilmedi: dosya sonunda fazladan veri var.')
+    elif mime == 'image/jpeg':
+        if not icerik.rstrip(b'\x00').endswith(b'\xff\xd9'):
+            raise IslemHatasi('JPG dosyası güvenlik nedeniyle kabul edilmedi: dosya sonunda fazladan veri var.')
+
+
 def dosya_kontrol(dosya):
     """Boyut ve içerik kontrolü. Tür, uzantıya değil dosyanın ilk baytlarına bakılarak belirlenir.
 
@@ -688,6 +742,8 @@ def dosya_kontrol(dosya):
     beklenen = {settings.BELGE_IZINLI_TURLER[mime]} | ({'.jpeg'} if mime == 'image/jpeg' else set())
     if uzanti not in beklenen:
         raise IslemHatasi('Dosya uzantısı, dosyanın içeriğiyle uyuşmuyor.')
+    zararli_icerik_kontrolu(dosya.read(), mime)
+    dosya.seek(0)
     return mime
 
 

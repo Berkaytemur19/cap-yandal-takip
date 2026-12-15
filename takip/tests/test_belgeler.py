@@ -2,7 +2,9 @@
 
 import hashlib
 import shutil
+import struct
 import tempfile
+import zlib
 from pathlib import Path
 
 from django.core.exceptions import PermissionDenied
@@ -16,7 +18,16 @@ from takip.models import Belge, BelgeDurumu, BelgeTuru, IslemKaydi, SilmeYasak
 from .yardimci import TestVerisi
 
 PDF = b'%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n'
-PNG = b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00'
+
+
+def _png_parcasi(tur, veri):
+    return struct.pack('>I', len(veri)) + tur + veri + struct.pack('>I', zlib.crc32(tur + veri) & 0xffffffff)
+
+
+# Geçerli, 1x1 piksellik PNG (IEND ile biter).
+PNG = (b'\x89PNG\r\n\x1a\n' + _png_parcasi(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 2, 0, 0, 0))
+       + _png_parcasi(b'IDAT', zlib.compress(b'\x00\xff\x00\x00')) + _png_parcasi(b'IEND', b''))
+JPG = b'\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00' + b'\x00' * 32 + b'\xff\xd9'
 EXE = b'MZ\x90\x00\x03\x00\x00\x00\x04\x00\x00\x00\xff\xff\x00\x00' + b'\x00' * 64
 
 
@@ -67,6 +78,38 @@ class BelgeServisTest(GeciciDepo, TestVerisi, TestCase):
             services.belge_yukle(self.ogr, BelgeTuru.KAYIT_FORMU, dosya('form.pdf', PNG))
         belge = services.belge_yukle(self.ogr, BelgeTuru.KAYIT_FORMU, dosya('foto.png', PNG))
         self.assertTrue(belge.dosya_yolu.endswith('.png'))
+
+    def test_javascriptli_pdf_reddedilir(self):
+        zararlilar = {
+            'betik': PDF.replace(b'<< /Type /Catalog >>', b'<< /Type /Catalog /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >>'),
+            'gizlenmis ad': PDF.replace(b'<< /Type /Catalog >>', b'<< /Type /Catalog /AA << /O << /S /J#61vaScript >> >> >>'),
+            'program başlatma': PDF.replace(b'<< /Type /Catalog >>', b'<< /Type /Catalog /OpenAction << /S /Launch /F (cmd.exe) >> >>'),
+            'gömülü dosya': PDF.replace(b'<< /Type /Catalog >>', b'<< /Type /Catalog /Names << /EmbeddedFiles 2 0 R >> >>'),
+        }
+        gizli = zlib.compress(b'<< /S /JavaScript /JS (app.alert(1)) >>')
+        zararlilar['sıkıştırılmış akış'] = PDF.replace(
+            b'endobj\n', b'endobj\n2 0 obj\n<< /Filter /FlateDecode >>\nstream\n' + gizli + b'\nendstream\nendobj\n', 1)
+        for ad, icerik in zararlilar.items():
+            with self.subTest(ad), self.assertRaisesMessage(services.IslemHatasi, 'güvenlik nedeniyle'):
+                services.belge_yukle(self.ogr, BelgeTuru.KAYIT_FORMU, dosya('form.pdf', icerik))
+        self.assertFalse(Belge.objects.exists())
+        self.assertEqual(self.diskteki_dosyalar(), [])
+
+    def test_bozuk_pdf_reddedilir(self):
+        with self.assertRaisesMessage(services.IslemHatasi, 'bozuk'):
+            services.belge_yukle(self.ogr, BelgeTuru.KAYIT_FORMU, dosya('form.pdf', PDF.replace(b'%%EOF', b'')))
+
+    def test_sonuna_veri_eklenmis_resim_reddedilir(self):
+        for ad, icerik in [('foto.png', PNG + b'<script>alert(1)</script>'), ('foto.png', PNG + b'PK\x03\x04gizli'),
+                           ('foto.jpg', JPG + b'PK\x03\x04gizli')]:
+            with self.subTest(ad), self.assertRaisesMessage(services.IslemHatasi, 'güvenlik nedeniyle'):
+                services.belge_yukle(self.ogr, BelgeTuru.KAYIT_FORMU, dosya(ad, icerik))
+        self.assertEqual(self.diskteki_dosyalar(), [])
+
+    def test_temiz_resimler_kabul_edilir(self):
+        services.belge_yukle(self.ogr, BelgeTuru.KAYIT_FORMU, dosya('foto.jpg', JPG))
+        services.belge_yukle(self.ogr, BelgeTuru.DIGER, dosya('foto.png', PNG))
+        self.assertEqual(Belge.objects.count(), 2)
 
     @override_settings(BELGE_AZAMI_BOYUT=50)
     def test_boyut_siniri(self):
