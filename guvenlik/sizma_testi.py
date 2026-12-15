@@ -194,6 +194,7 @@ def calistir(taban):
                 or 'Yalnızca PDF' in html or 'uyuşmuyor' in html), str(kod))
 
     print('\n7) Şifre politikası ve kaba kuvvet')
+    # Emre'nin hesabı DJANGO_KORUNAN_HESAPLAR listesinde olmamalı (korunan hesapta şifre formu tamamen kapalıdır).
     emre = Istemci(taban)
     emre.giris('26330202')
     for zayif, aciklama in [('12345678', 'yalnızca rakam'), ('password', 'çok yaygın'), ('abc', 'çok kısa'),
@@ -202,7 +203,9 @@ def calistir(taban):
         kod, html, _ = emre.istek('/sifre/', {'csrfmiddlewaretoken': belirtec, 'old_password': SIFRE,
                                               'new_password1': zayif, 'new_password2': zayif})
         # Başarılı değişiklik 302 ile yönlendirir; reddedilince form, Django'nun parola uyarısıyla yeniden gelir.
-        kontrol(f'Zayıf şifre reddedilir ({aciklama})', kod == 200 and 'parola' in html.lower(), str(kod))
+        # Django'nun şifre denetleyicisi iletileri: "Bu parola çok kısa/geneldir/tamamıyla sayısaldır", "Parolanız ... çok benzerdir".
+        reddedildi = re.search(r'Bu parola|Parolanız', html) is not None
+        kontrol(f'Zayıf şifre reddedilir ({aciklama})', kod == 200 and reddedildi, str(kod))
     saldirgan = Istemci(taban)
     for _ in range(5):
         saldirgan.giris('baskan', 'yanlis-sifre')

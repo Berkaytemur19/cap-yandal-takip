@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: İmajı oluştur
         run: docker build -t cap-yandal-takip .
@@ -23,11 +23,12 @@ jobs:
       - name: İmajın içinde otomatik testler
         run: docker run --rm -e DJANGO_DEBUG=1 cap-yandal-takip python manage.py test
 
+      # 26330202 (Emre) korunan listesine bilerek yazılmadı: sızma testi bu hesapta zayıf şifre denemesi yapar.
       - name: Uygulamayı başlat (canlı ayarlarla, demo verisiyle)
         run: |
           docker run -d --name uygulama -p 127.0.0.1:8000:8000 \
             -e DEMO_VERISI=1 \
-            -e DJANGO_KORUNAN_HESAPLAR=koordinator,baskan,24330101,25330102,25330201,26330202 \
+            -e DJANGO_KORUNAN_HESAPLAR=koordinator,baskan,24330101,25330102,25330201 \
             cap-yandal-takip
           for i in $(seq 1 30); do
             if curl -fs -o /dev/null http://127.0.0.1:8000/giris/; then echo "Uygulama açıldı"; exit 0; fi
