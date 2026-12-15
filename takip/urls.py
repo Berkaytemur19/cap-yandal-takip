@@ -48,4 +48,6 @@ urlpatterns = [
     path('belgeler/<int:pk>/onayla/', views.belge_onayla, name='belge_onayla'),
     path('belgeler/<int:pk>/reddet/', views.belge_reddet, name='belge_reddet'),
     path('islem-gecmisi/', views.islem_gecmisi, name='islem_gecmisi'),
+    path('formlar/<int:pk>/ders-kayit/<int:donem_pk>/', views.form_ders_kayit, name='form_ders_kayit'),
+    path('formlar/<int:pk>/protokol/', views.form_protokol, name='form_protokol'),
 ]

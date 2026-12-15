@@ -1,0 +1,13 @@
+{% comment %}Öğrenci kartında ve öğrencinin kendi sayfasında form çıktıları bağlantıları.{% endcomment %}
+<div class="card mb-4"><div class="card-body">
+  <h2 class="h6">Form çıktıları</h2>
+  <p class="small text-muted mb-2">Sistemdeki güncel bilgilerle doldurulmuş, imzaya hazır formlar. Açılan sayfadan yazdırabilir veya PDF olarak kaydedebilirsiniz.</p>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'form_protokol' ogrenci.pk %}" target="_blank" rel="noopener">Kabul ve ders protokol formu</a>
+    {% for d in form_donemleri %}
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'form_ders_kayit' ogrenci.pk d.pk %}" target="_blank" rel="noopener">Ders kayıt formu (FORM01) · {{ d }}</a>
+    {% empty %}
+      <span class="small text-muted align-self-center">Ders kayıt formu için önce bir dönemde ders seçilmeli.</span>
+    {% endfor %}
+  </div>
+</div></div>

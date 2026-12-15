@@ -1,0 +1,49 @@
+<!doctype html>
+{% load takip_etiketleri %}
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kabul ve ders protokol formu · {{ ogrenci.ogrenci_no }}</title>
+  {% include 'takip/_form_stili.html' %}
+</head>
+<body>
+<div class="arac">
+  <strong>{{ baslik.protokol }}</strong> — {{ ogrenci.ad_soyad }}
+  <button type="button" onclick="window.print()">Yazdır / PDF olarak kaydet</button>
+  <a class="ikincil" href="{% if user.ogrenci_mi %}{% url 'benim' %}{% else %}{% url 'ogrenci_detay' ogrenci.pk %}{% endif %}">Geri dön</a>
+</div>
+<div class="sayfa">
+  <h1>SELÇUK ÜNİVERSİTESİ</h1>
+  <h2>{{ baslik.protokol }}</h2>
+  <table class="bilgi">
+    <tr>
+      <td>Öğrenci No: <strong>{{ ogrenci.ogrenci_no }}</strong><br>Adı Soyadı: <strong>{{ ogrenci.ad_soyad }}</strong><br>
+        <strong>{% if ogrenci.program_turu == 'CAP' %}ANADAL{% else %}ANA DAL{% endif %}</strong><br>Fakültesi: ..............................<br>Bölümü/Anabilim Dalı: {{ ogrenci.ana_dal_bolumu }}</td>
+      <td><strong>{{ baslik.program }}</strong><br>Fakültesi: {{ fakulte }}<br>Bölümü/Anabilim Dalı: {{ bolum }}<br>Protokol: {{ ogrenci.protokol.ad }}</td>
+    </tr>
+  </table>
+  <p style="margin:8px 0 4px"><strong>ÖĞRENCİNİN {{ baslik.program }} PROGRAMINDA ALACAĞI DERSLER</strong></p>
+  <table>
+    <thead><tr><th style="width:18%">Ders Kodu</th><th style="width:14%" class="ortala">Kredisi (AKTS)</th><th>Ders Adı</th></tr></thead>
+    <tbody>
+    {% for k in kalemler %}
+      <tr><td>{% if k.yuva_mu and not k.secilen_ders %}&nbsp;{% else %}{{ k.gorunen_ders.kod }}{% endif %}</td>
+        <td class="ortala">{{ k.ders.akts }}</td>
+        <td>{{ k.ders.ad|tr_buyuk }}{% if k.secilen_ders %} — {{ k.secilen_ders.ad|tr_buyuk }}{% endif %}{% for no in k.dipnot_nolari %}<sup>{{ no }}</sup>{% endfor %}</td></tr>
+    {% endfor %}
+      <tr><th class="sag">Toplam</th><th class="ortala">{{ toplam_akts }}</th><th></th></tr>
+    </tbody>
+  </table>
+  {% for d in dipnotlar %}<p class="dipnot"><sup>{{ d.no }}</sup> {{ d.metin }}</p>{% endfor %}
+  <br>
+  <table class="imza">
+    <tr><td>Öğrenci<br><br><br>İmza</td><td>{% if ogrenci.program_turu == 'CAP' %}Anadal{% else %}Ana Dal{% endif %} Danışmanı<br><br><br>İmza</td><td>{% if ogrenci.program_turu == 'CAP' %}Anadal{% else %}Ana Dal{% endif %} Bölüm/Anabilim Dalı Başkanı<br><br><br>İmza</td></tr>
+    <tr><td>{{ baslik.koordinator }}<br><br><br>İmza</td><td>{{ baslik.baskan }}<br><br><br>İmza</td><td>Tarih<br><br><br>{% now "d.m.Y" %}</td></tr>
+  </table>
+  <p class="not">Not: Bu form dört nüsha olarak düzenlenecek; bir tanesi öğrenci, bir tanesi {% if ogrenci.program_turu == 'CAP' %}anadal{% else %}ana dal{% endif %} danışmanı,
+    bir tanesi {% if ogrenci.program_turu == 'CAP' %}çift anadal{% else %}yan dal{% endif %} koordinatörü, bir tanesi de
+    {% if ogrenci.program_turu == 'CAP' %}çift anadal{% else %}yan dal{% endif %} bölüm/anabilim dalı başkanlığı tarafından saklanacaktır.</p>
+</div>
+</body>
+</html>

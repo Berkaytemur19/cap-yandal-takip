@@ -1,0 +1,56 @@
+<!doctype html>
+{% load takip_etiketleri %}
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ders kayıt formu · {{ ogrenci.ogrenci_no }} · {{ donem }}</title>
+  {% include 'takip/_form_stili.html' %}
+</head>
+<body>
+<div class="arac">
+  <strong>{{ baslik.ders_kayit }}</strong> — {{ ogrenci.ad_soyad }}, {{ donem }}
+  <button type="button" onclick="window.print()">Yazdır / PDF olarak kaydet</button>
+  <a class="ikincil" href="{% if user.ogrenci_mi %}{% url 'benim' %}{% else %}{% url 'ogrenci_detay' ogrenci.pk %}{% endif %}">Geri dön</a>
+</div>
+{% if bekleyen_var %}<div class="uyari">Bu dönemdeki derslerin bir kısmı henüz koordinatör onayı bekliyor. Form, sistemdeki güncel seçime göre hazırlandı.</div>{% endif %}
+<div class="sayfa">
+  <h1>SELÇUK ÜNİVERSİTESİ</h1>
+  <h2>{{ baslik.ders_kayit }}</h2>
+  <table class="bilgi">
+    <tr>
+      <td>{% if ogrenci.program_turu == 'CAP' %}Çift Anadal{% else %}Yan Dal{% endif %} Öğrenci No: <strong>{{ ogrenci.ogrenci_no }}</strong><br>Adı Soyadı: <strong>{{ ogrenci.ad_soyad }}</strong></td>
+      <td>Tarih: {% now "d.m.Y" %}</td>
+    </tr>
+    <tr>
+      <td><strong>{% if ogrenci.program_turu == 'CAP' %}ANADAL{% else %}ANA DAL{% endif %}</strong><br>Fakültesi: ..............................<br>Bölümü/Anabilim Dalı: {{ ogrenci.ana_dal_bolumu }}</td>
+      <td><strong>{{ baslik.program }}</strong><br>Fakültesi: {{ fakulte }}<br>Bölümü/Anabilim Dalı: {{ bolum }}</td>
+    </tr>
+    <tr>
+      <td colspan="2">Öğretim Yılı ve Dönemi: {{ donem.baslangic_yili }}-{{ donem.baslangic_yili|add:1 }}
+        &nbsp; Güz: <span class="kutu">{% if donem.donem == 'GUZ' %}✓{% endif %}</span>
+        &nbsp; Bahar: <span class="kutu">{% if donem.donem == 'BAHAR' %}✓{% endif %}</span>
+        {% if donem.donem == 'YAZ' %}&nbsp; Yaz: <span class="kutu">✓</span>{% endif %}</td>
+    </tr>
+  </table>
+  <br>
+  <table>
+    <thead><tr><th style="width:22%">Ders Kodu</th><th style="width:16%" class="ortala">Kredisi (AKTS)</th><th>Ders Adı</th></tr></thead>
+    <tbody>
+    {% for d in denemeler %}{% with ders=d.liste_kalemi.gorunen_ders %}
+      <tr><td>{{ ders.kod }}</td><td class="ortala">{{ ders.akts }}</td><td>{{ ders.ad|tr_buyuk }}</td></tr>
+    {% endwith %}{% endfor %}
+    {% for _ in bos_satirlar %}<tr><td>&nbsp;</td><td></td><td></td></tr>{% endfor %}
+      <tr><th class="sag">Toplam</th><th class="ortala">{{ toplam_akts }}</th><th></th></tr>
+    </tbody>
+  </table>
+  <br>
+  <table class="imza">
+    <tr><td>Öğrenci<br><br><br>İmza</td><td>{% if ogrenci.program_turu == 'CAP' %}Anadal{% else %}Ana Dal{% endif %} Danışmanı<br><br><br>İmza</td><td>{{ baslik.koordinator }}<br><br><br>İmza</td></tr>
+  </table>
+  <p class="not">Not: Bu form üç nüsha olarak düzenlenecek; bir tanesi öğrenci, bir tanesi
+    {% if ogrenci.program_turu == 'CAP' %}çift anadal{% else %}yan dal{% endif %} programının bulunduğu fakülte öğrenci işleri,
+    bir tanesi de {% if ogrenci.program_turu == 'CAP' %}çift anadal{% else %}yan dal{% endif %} koordinatörlüğü tarafından saklanacaktır.</p>
+</div>
+</body>
+</html>

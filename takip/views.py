@@ -23,7 +23,7 @@ from .forms import (
     OgrenciEkleForm, OzelNotForm, SecmeliAtaForm, TalepForm,
 )
 from .models import (
-    Belge, BelgeDurumu, BelgeIstegi, BelgeTuru, Ders, DersDenemesi, DersTalebi, HarfNotu, IslemKaydi,
+    AkademikDonem, Belge, BelgeDurumu, DenemeDurumu, BelgeIstegi, BelgeTuru, Ders, DersDenemesi, DersTalebi, HarfNotu, IslemKaydi,
     KuralAyari, KuralUyarisi, Mesaj, NotGirisi, Ogrenci, OgrenciDers, OnayDurumu, ProgramTuru, TalepDurumu,
     UyariSeviyesi,
 )
@@ -105,6 +105,7 @@ def _ders_listesi_baglami(ogrenci):
         k.dipnot_nolari = dipnot_isaretleri.get(k.gorunen_ders.pk, [])
     return {
         'dipnotlar': dipnotlar,
+        'form_donemleri': form_donemleri(ogrenci),
         'ogrenci': ogrenci,
         'kalemler': [k for k in kalemler if k.listede],
         'cikarilanlar': [k for k in kalemler if not k.listede],
@@ -938,3 +939,87 @@ def belge_dosyasi(request, pk):
     cevap = FileResponse(dosya, content_type=belge.mime_turu, filename=belge.orijinal_ad)
     cevap['Cache-Control'] = 'private, no-store'
     return cevap
+
+
+# ---------------------------------------------------------------------------
+# Form çıktıları (FORM01 Ders Kayıt Formu, Kabul ve Ders Protokol Formu)
+# ---------------------------------------------------------------------------
+
+# Bölümün resmî bilgileri (formlardaki "ÇİFT ANADAL / YAN DAL" tarafı). Sistem yalnızca bu bölüm içindir.
+PROGRAM_FAKULTESI = 'Teknoloji Fakültesi'
+PROGRAM_BOLUMU = 'Bilgisayar Mühendisliği'
+
+FORM_BASLIKLARI = {
+    ProgramTuru.CAP: {
+        'ders_kayit': 'ÇİFT ANADAL DERS KAYIT FORMU', 'protokol': 'ÇİFT ANADAL KABUL ve DERS PROTOKOL FORMU',
+        'program': 'ÇİFT ANADAL', 'koordinator': 'Çift Anadal Koordinatörü',
+        'baskan': 'Çift Anadal Bölüm/Anabilim Dalı Başkanı',
+    },
+    ProgramTuru.YDP: {
+        'ders_kayit': 'YAN DAL DERS KAYIT FORMU', 'protokol': 'YAN DAL KABUL ve DERS PROTOKOL FORMU',
+        'program': 'YAN DAL', 'koordinator': 'Yan Dal Koordinatörü',
+        'baskan': 'Yan Dal Bölüm/Ana Bilim Dalı Başkanı',
+    },
+}
+
+
+def _form_ogrencisi(request, pk):
+    """Formu açılacak öğrenci. Öğrenci yalnızca kendi formunu açar; koordinatör ve başkan herkesinkini."""
+    ogrenci = get_object_or_404(Ogrenci.objects.select_related('protokol', 'kabul_donemi'), pk=pk)
+    if request.user.rol == OGRENCI and ogrenci.kullanici_id != request.user.pk:
+        raise PermissionDenied
+    return ogrenci
+
+
+def _form_denemeleri(ogrenci):
+    """Ders kayıt formuna girecek kayıtlar: listedeki derslerin iptal/ret edilmemiş, muaf olmayan denemeleri."""
+    return (DersDenemesi.objects
+            .filter(liste_kalemi__ogrenci=ogrenci, liste_kalemi__listede=True)
+            .exclude(onay_durumu__in=[OnayDurumu.IPTAL, OnayDurumu.REDDEDILDI])
+            .exclude(durum=DenemeDurumu.MUAF))
+
+
+def form_donemleri(ogrenci):
+    """Ders kayıt formu çıkarılabilecek dönemler (en yeni önce)."""
+    donemler = AkademikDonem.objects.filter(pk__in=_form_denemeleri(ogrenci).values('donem'))
+    return sorted(donemler, key=lambda d: d.sira, reverse=True)
+
+
+@rol_gerekli(KOORD, BASKAN, OGRENCI)
+def form_ders_kayit(request, pk, donem_pk):
+    """FORM01: öğrencinin bir dönemde aldığı/planladığı dersler, imza alanlarıyla yazdırılabilir form."""
+    ogrenci = _form_ogrencisi(request, pk)
+    donem = get_object_or_404(AkademikDonem, pk=donem_pk)
+    denemeler = (_form_denemeleri(ogrenci).filter(donem=donem)
+                 .select_related('liste_kalemi__ders', 'liste_kalemi__secilen_ders')
+                 .order_by('liste_kalemi__ders__kod'))
+    if not denemeler:
+        raise Http404('Bu dönem için ders kaydı yok.')
+    return render(request, 'takip/form_ders_kayit.html', {
+        'ogrenci': ogrenci, 'donem': donem, 'denemeler': denemeler,
+        'toplam_akts': sum(d.liste_kalemi.gorunen_ders.akts for d in denemeler),
+        'bos_satirlar': range(max(0, 14 - len(denemeler))),
+        'baslik': FORM_BASLIKLARI[ogrenci.program_turu],
+        'fakulte': PROGRAM_FAKULTESI, 'bolum': PROGRAM_BOLUMU,
+        'bekleyen_var': any(d.onay_durumu == OnayDurumu.BEKLIYOR for d in denemeler),
+    })
+
+
+@rol_gerekli(KOORD, BASKAN, OGRENCI)
+def form_protokol(request, pk):
+    """Kabul ve ders protokol formu: öğrencinin güncel ders listesi ve protokol dipnotları."""
+    ogrenci = _form_ogrencisi(request, pk)
+    kalemler = list(ogrenci.ders_listesi.filter(listede=True).select_related('ders', 'secilen_ders')
+                    .order_by('yariyil', 'ders__kod'))
+    dipnotlar = list(ogrenci.protokol.dipnotlar.select_related('muaf_ders'))
+    isaret = {}
+    for d in dipnotlar:
+        isaret.setdefault(d.muaf_ders_id, []).append(d.no)
+    for k in kalemler:
+        k.dipnot_nolari = isaret.get(k.gorunen_ders.pk, [])
+    return render(request, 'takip/form_protokol.html', {
+        'ogrenci': ogrenci, 'kalemler': kalemler, 'dipnotlar': dipnotlar,
+        'toplam_akts': sum(k.ders.akts for k in kalemler),
+        'baslik': FORM_BASLIKLARI[ogrenci.program_turu],
+        'fakulte': PROGRAM_FAKULTESI, 'bolum': PROGRAM_BOLUMU,
+    })

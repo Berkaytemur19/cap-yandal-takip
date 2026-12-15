@@ -29,3 +29,12 @@ def rozet(kod):
 def esit(a, b):
     """İki değer eşit mi: {% with benim=m.gonderen_id|esit:user.pk %}"""
     return a == b
+
+
+@register.filter
+def tr_buyuk(metin):
+    """Türkçe büyük harf: Python'un upper() fonksiyonu 'i'yi 'I' yapar; burada 'İ', 'ı'yı 'I' yapar.
+
+    Kullanım: {{ ders.ad|tr_buyuk }} → "BİLGİSAYAR MÜHENDİSLİĞİNE GİRİŞ"
+    """
+    return str(metin).replace('i', 'İ').replace('ı', 'I').upper()
