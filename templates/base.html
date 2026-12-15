@@ -37,6 +37,7 @@
             <a class="nav-link dropdown-toggle{% if ad == 'ogrenci_ekle' or ad == 'csv_aktar' or ad == 'ders_katalogu' or ad == 'ders_duzenle' or ad == 'kural_ayarlari' or ad == 'islem_gecmisi' %} active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Yönetim</a>
             <ul class="dropdown-menu">
               <li><a class="dropdown-item{% if ad == 'ogrenci_ekle' %} active{% endif %}" href="{% url 'ogrenci_ekle' %}">Öğrenci ekle</a></li>
+              <li><a class="dropdown-item{% if ad == 'csv_aktar' %} active{% endif %}" href="{% url 'csv_aktar' %}">CSV ile toplu aktarım</a></li>
               <li><a class="dropdown-item{% if ad == 'ders_katalogu' %} active{% endif %}" href="{% url 'ders_katalogu' %}">Ders kataloğu</a></li>
               <li><a class="dropdown-item{% if ad == 'kural_ayarlari' %} active{% endif %}" href="{% url 'kural_ayarlari' %}">Kural ayarları</a></li>
               <li><hr class="dropdown-divider"></li>

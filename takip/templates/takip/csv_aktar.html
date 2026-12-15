@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% block baslik %}CSV ile toplu aktarım{% endblock %}
+{% block icerik %}
+<h1 class="h3">CSV ile toplu aktarım</h1>
+<p class="text-muted small">Sistem açılmadan önce kabul edilmiş öğrenciler ve onların geçmiş dersleri buradan topluca girilir.
+  Her satır elle girişteki kurallardan geçer ve işlem geçmişine yazılır. Önce <strong>önizleme</strong> yapılır, hiçbir şey kaydedilmez;
+  bir satırda bile hata varsa aktarım yapılmaz (ya hep ya hiç). Önce öğrenci listesini, sonra ders kayıtlarını aktarın.</p>
+
+{% if sonuc %}
+<div class="card mb-4 {% if sonuc.hata_sayisi %}border-danger{% elif sonuc.uygulandi %}border-success{% else %}border-primary{% endif %}"><div class="card-body">
+  <h2 class="h5">{% if sonuc.uygulandi %}Aktarım tamamlandı{% else %}Önizleme{% endif %}: {{ tur_adi }} <small class="text-muted">{{ dosya_adi }}</small></h2>
+  <p class="mb-2">{{ sonuc.basarili_sayisi }} satır uygun{% if sonuc.hata_sayisi %}, <strong class="text-danger">{{ sonuc.hata_sayisi }} satır hatalı</strong>{% endif %}.</p>
+  <div class="table-responsive" style="max-height: 24rem">
+  <table class="table table-sm small align-middle mb-2">
+    <thead><tr><th>Satır</th><th>Sonuç</th><th>Açıklama</th></tr></thead>
+    <tbody>
+    {% for no, durum, mesaj in sonuc.satirlar %}
+      <tr class="{% if durum == 'hata' %}table-danger{% endif %}"><td>{{ no }}</td>
+        <td>{% if durum == 'hata' %}<span class="badge bg-danger">Hata</span>{% else %}<span class="badge bg-success">Uygun</span>{% endif %}</td>
+        <td>{{ mesaj }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if sonuc.uygulandi %}
+    {% if sonuc.sifreler %}
+    <div class="alert alert-warning small mb-0">
+      <strong>Geçici şifreler yalnızca şimdi gösterilir.</strong> Öğrencilere güvenli bir yolla iletin; ilk girişte şifrelerini değiştirmeleri önerilir.
+      <table class="table table-sm bg-white mt-2 mb-0"><thead><tr><th>Kullanıcı adı</th><th>Ad soyad</th><th>Geçici şifre</th></tr></thead><tbody>
+      {% for no, ad, sifre in sonuc.sifreler %}<tr><td>{{ no }}</td><td>{{ ad }}</td><td><code>{{ sifre }}</code></td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+    {% endif %}
+  {% elif sonuc.hata_sayisi %}
+    <p class="small text-danger mb-0">Hatalı satırları düzeltip dosyayı yeniden yükleyin. Hiçbir kayıt yapılmadı.</p>
+  {% else %}
+    <form method="post" class="d-flex gap-2 align-items-center">
+      {% csrf_token %}<input type="hidden" name="islem" value="uygula">
+      <button class="btn btn-primary">{{ sonuc.basarili_sayisi }} satırı aktar</button>
+      <a class="btn btn-link" href="{% url 'csv_aktar' %}">Vazgeç</a>
+    </form>
+  {% endif %}
+</div></div>
+{% endif %}
+
+<div class="card mb-4"><div class="card-body">
+  <h2 class="h6">Dosya yükle ve önizle</h2>
+  <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end">
+    {% csrf_token %}<input type="hidden" name="islem" value="onizle">
+    <div class="col-md-4"><label class="form-label small mb-0" for="tur">Aktarım türü</label>
+      <select class="form-select" name="tur" id="tur" required>
+        {% for kod, t in turler.items %}<option value="{{ kod }}"{% if kod == tur %} selected{% endif %}>{{ t.ad }}</option>{% endfor %}
+      </select></div>
+    <div class="col-md-5"><label class="form-label small mb-0" for="dosya">CSV dosyası</label>
+      <input class="form-control" type="file" name="dosya" id="dosya" accept=".csv,text/csv" required></div>
+    <div class="col-md-3"><button class="btn btn-primary w-100">Önizle</button></div>
+  </form>
+</div></div>
+
+<h2 class="h5">Dosya biçimi</h2>
+<p class="small text-muted">İlk satır başlık satırıdır. Ayırıcı noktalı virgül (;) veya virgül olabilir. Excel'de “CSV (noktalı virgülle ayrılmış)” olarak kaydedebilirsiniz.</p>
+<div class="row g-3">
+{% for kod, t in turler.items %}
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+    <h3 class="h6">{{ t.ad }}</h3>
+    <p class="small mb-2"><code>{{ t.sutunlar|join:";" }}</code></p>
+    {% if kod == 'ogrenci' %}
+      <ul class="small text-muted mb-2"><li>program: CAP veya YDP · kabul_donemi: GUZ, BAHAR</li>
+        <li>protokol: sistemdeki protokol adı. Ders listesi protokolden oluşur, giriş hesabı açılır.</li></ul>
+    {% else %}
+      <ul class="small text-muted mb-2"><li>durum: GECTI, KALDI, MUAF, ALINDI · harf_notu yalnızca GECTI/KALDI için</li>
+        <li>Kayıtlar geriye dönük ve onaylı girilir. Seçmeli ders kodu yazılırsa boş yuvaya yerleşir.</li></ul>
+    {% endif %}
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'csv_ornek' kod %}">Örnek dosyayı indir</a>
+  </div></div></div>
+{% endfor %}
+</div>
+{% endblock %}

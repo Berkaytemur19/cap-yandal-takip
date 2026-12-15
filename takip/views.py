@@ -9,14 +9,14 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Case, Count, F, IntegerField, Max, Q, Value, When
 from django.core.exceptions import PermissionDenied
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from hesaplar.models import Rol
 from hesaplar.yetki import rol_gerekli
 
-from . import kurallar, services
+from . import csv_aktarim, kurallar, services
 from .forms import (
     BelgeIstegiForm, BelgeYukleForm, DenemeDuzeltForm, DenemeForm, DipnotMuafiyetiForm, DersForm, DersSecForm,
     GanoForm, IstekYanitForm, KararForm, KoordinatorBelgeForm, KuralAyariForm, ListeyeDersEkleForm, MesajForm,
@@ -1030,3 +1030,67 @@ def form_protokol(request, pk):
         'baslik': FORM_BASLIKLARI[ogrenci.program_turu],
         'fakulte': PROGRAM_FAKULTESI, 'bolum': PROGRAM_BOLUMU,
     })
+
+
+# ---------------------------------------------------------------------------
+# CSV ile toplu aktarım (koordinatör)
+# ---------------------------------------------------------------------------
+
+CSV_OTURUM_ANAHTARI = 'csv_aktarim'
+
+
+@rol_gerekli(KOORD)
+def csv_aktar(request):
+    """1) Dosya yüklenir ve önizlenir (hiçbir şey kaydedilmez). 2) Koordinatör onaylarsa aynı dosya aktarılır.
+
+    Önizlenen dosya oturumda tutulur; onay adımında yeniden yüklenmesi gerekmez.
+    """
+    baglam = {'turler': csv_aktarim.TURLER}
+    if request.method == 'POST' and request.POST.get('islem') == 'onizle':
+        tur = request.POST.get('tur')
+        dosya = request.FILES.get('dosya')
+        if tur not in csv_aktarim.TURLER or dosya is None:
+            messages.error(request, 'Aktarım türünü seçip bir CSV dosyası yükleyin.')
+            return redirect('csv_aktar')
+        try:
+            icerik = dosya.read(csv_aktarim.AZAMI_BOYUT + 1)
+            satirlar = csv_aktarim.oku(icerik, tur)
+        except csv_aktarim.CsvHatasi as hata:
+            messages.error(request, str(hata))
+            return redirect('csv_aktar')
+        sonuc = csv_aktarim.aktar(request.user, tur, satirlar, uygula=False)
+        request.session[CSV_OTURUM_ANAHTARI] = {
+            'tur': tur, 'ad': dosya.name[:200], 'icerik': icerik.decode('latin-1'),
+        }
+        baglam.update({'sonuc': sonuc, 'tur': tur, 'tur_adi': csv_aktarim.TURLER[tur]['ad'], 'dosya_adi': dosya.name})
+        return render(request, 'takip/csv_aktar.html', baglam)
+
+    if request.method == 'POST' and request.POST.get('islem') == 'uygula':
+        bekleyen = request.session.pop(CSV_OTURUM_ANAHTARI, None)
+        if not bekleyen:
+            messages.error(request, 'Önizlenmiş dosya bulunamadı; dosyayı yeniden yükleyin.')
+            return redirect('csv_aktar')
+        try:
+            satirlar = csv_aktarim.oku(bekleyen['icerik'].encode('latin-1'), bekleyen['tur'])
+        except csv_aktarim.CsvHatasi as hata:
+            messages.error(request, str(hata))
+            return redirect('csv_aktar')
+        sonuc = csv_aktarim.aktar(request.user, bekleyen['tur'], satirlar, uygula=True, dosya_adi=bekleyen['ad'])
+        if sonuc.uygulandi:
+            messages.success(request, f'{sonuc.basarili_sayisi} satır aktarıldı ve işlem geçmişine yazıldı.')
+        else:
+            messages.error(request, 'Aktarım yapılmadı: dosyada hatalı satır var.')
+        baglam.update({'sonuc': sonuc, 'tur': bekleyen['tur'], 'tur_adi': csv_aktarim.TURLER[bekleyen['tur']]['ad'],
+                       'dosya_adi': bekleyen['ad']})
+        return render(request, 'takip/csv_aktar.html', baglam)
+
+    return render(request, 'takip/csv_aktar.html', baglam)
+
+
+@rol_gerekli(KOORD)
+def csv_ornek(request, tur):
+    if tur not in csv_aktarim.TURLER:
+        raise Http404
+    yanit = HttpResponse(csv_aktarim.ornek_dosya(tur), content_type='text/csv; charset=utf-8')
+    yanit['Content-Disposition'] = f'attachment; filename="ornek_{tur}.csv"'
+    return yanit
