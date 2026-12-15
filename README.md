@@ -4,14 +4,61 @@ Selçuk Üniversitesi Bilgisayar Mühendisliği bölümüne gelen **çift anadal
 öğrencilerinin ders ilerlemesini takip eden web uygulaması. Ders projesidir; içindeki tüm kişi ve not
 verileri **sentetiktir**.
 
-- Python 3 + Django 5.2, Django şablonları + Bootstrap 5, SQLite
-- Giriş denemesi sınırı: `django-axes`
-- Dosya türü kontrolü: `python-magic` (Windows'ta `python-magic-bin`, libmagic içinde gelir)
+- **Canlı uygulama:** https://berkaytemur.pythonanywhere.com (demo hesapları aşağıda)
+- **Tasarım açıklaması** (mimari, veri modeli, kararlar, testler): [`docs/tasarim.md`](docs/tasarim.md)
+- **Güvenlik önlemleri ve sızma testi:** [`docs/guvenlik.md`](docs/guvenlik.md)
+- Python 3 + Django 5.2, Django şablonları + Bootstrap 5 (Selçuk lacivert-sarı tema), SQLite
+- Giriş denemesi sınırı: `django-axes`; dosya türü kontrolü: `python-magic` (Windows'ta `python-magic-bin`)
 - Her değişiklik değiştirilemez bir **işlem kaydına** (kim / ne zaman / eski değer / yeni değer) yazılır.
+
+İçindekiler: [Docker ile çalıştırma](#docker-ile-çalıştırma) · [Kurulum (Docker'sız)](#kurulum-windows-powershell) ·
+[Demo hesapları](#demo-hesapları) · [Testler](#testler) · [Roller](#roller) · [Canlıya alma](#canlıya-alma-pythonanywhere)
+
+## Docker ile çalıştırma
+
+Gerekenler: **Docker Desktop** (Windows/macOS) veya Docker Engine + Compose (Linux). Başka hiçbir şey kurmanız gerekmez.
+
+```bash
+git clone https://github.com/Berkaytemur19/cap-yandal-takip.git
+cd cap-yandal-takip
+docker compose up --build
+```
+
+İlk açılış birkaç dakika sürebilir (imaj oluşturulur). Terminalde `Listening at: http://0.0.0.0:8000` satırı görününce
+tarayıcıda **http://localhost:8000/giris/** adresini açın ve [demo hesaplarından](#demo-hesapları) biriyle girin.
+
+| İşlem | Komut |
+|---|---|
+| Arka planda çalıştırmak | `docker compose up --build -d` |
+| Durdurmak | `docker compose down` (veriler korunur) |
+| Günlükleri (log) görmek | `docker compose logs -f` |
+| Testleri imajın içinde çalıştırmak | `docker compose run --rm -e DJANGO_DEBUG=1 uygulama python manage.py test` |
+| Kilitlenen girişi açmak | `docker compose exec uygulama python manage.py axes_reset` |
+| Her şeyi silip sıfırdan başlamak | `docker compose down -v` (veritabanı ve belgeler silinir) |
+
+Compose kullanmadan, yalnızca imajla:
+
+```bash
+docker build -t cap-yandal-takip .
+docker run --rm -p 127.0.0.1:8000:8000 -e DEMO_VERISI=1 -e DJANGO_HTTPS_CEREZ=0 -v cap-veri:/veri cap-yandal-takip
+```
+
+İmaj nasıl çalışır:
+- Canlı sunucuyla aynı güvenlik ayarları: `DEBUG=0`, üretim web sunucusu (gunicorn), uygulama yönetici (root) olmayan
+  bir kullanıcıyla çalışır, sağlık kontrolü (`HEALTHCHECK`) vardır.
+- Her açılışta veritabanı tabloları güncellenir (`migrate`). `DEMO_VERISI=1` ise sentetik demo verisi yüklenir.
+- Veritabanı, yüklenen belgeler ve gizli anahtar `/veri` biriminde (volume) durur; konteyner silinse de kaybolmaz.
+  Gizli anahtar verilmezse ilk açılışta üretilip orada saklanır.
+- `DJANGO_HTTPS_CEREZ=0` yalnızca `http://localhost` için gereklidir (güvenli çerezler http'de gönderilmez).
+  HTTPS arkasında yayınlanırken bu ayar kaldırılır ve `DJANGO_ALLOWED_HOSTS` alan adıyla verilir.
+
+**Temiz ortam testi:** Her GitHub gönderiminde [`.github/workflows/docker.yml`](.github/workflows/docker.yml) sıfırdan
+açılan bir Linux makinesinde imajı oluşturur, imajın içinde tüm testleri çalıştırır, uygulamayı başlatıp sayfaları ve
+girişi dener, sızma testini konteynere karşı çalıştırır. Sonuçlar GitHub'da **Actions** sekmesinde.
 
 ## Kurulum (Windows, PowerShell)
 
-Gerekenler: **Python 3.10 veya üstü** (3.14 ile denendi) ve Git.
+Docker kullanmadan, doğrudan Python ile. Gerekenler: **Python 3.10 veya üstü** (3.14 ile denendi) ve Git.
 
 ```powershell
 # 1. Projeyi indir ve klasörüne gir
@@ -60,6 +107,8 @@ Burak'ın geçen dönem (2025-2026 Bahar) notu, not belgesiyle birlikte **onay b
 Zeynep'in notu girilecek bir dersi var ama o dönemin not belgesi yok: Zeynep → "Not girişi" önce belgeyi yüklemesini ister.
 Burak'ın ana dal GANO'su iki dönem 2.72 altında: **kritik kural uyarısı** (koordinatör → "Uyarılar", Burak → kendi sayfası).
 Koordinatörün **3 okunmamış mesajı** var (menüde rozet); Burak'tan istenen **ek belge** (muafiyet formu) yüklenmeyi bekliyor.
+Elif'in 5. yarıyıl seçmeli yuvasına **Veri Madenciliği** atanmış; Elif'e protokolün 4. dipnotu (Yapay Zeka), Burak'a 2. dipnotu
+(Sinyal İşleme → 5. yarıyıl seçmeli) **muafiyet** olarak uygulanmış. Öğrenci kartında **FORM01** ve **protokol formu** çıktıları var.
 
 - `seed_demo` tekrar çalıştırılabilir: var olan kayıtları atlar, hiçbir şeyi çoğaltmaz.
 - Bilinen şifreler kullandığı için yalnızca geliştirme modunda (`DEBUG` açık) çalışır; canlı demo sunucusunda `seed_demo --canli`.
@@ -72,31 +121,20 @@ Koordinatörün **3 okunmamış mesajı** var (menüde rozet); Burak'tan istenen
 .\.venv\Scripts\python.exe manage.py test
 ```
 
-177 test; şunları doğrular:
+**244 test.** Neyi doğruladıkları [`docs/tasarim.md` → Testler](docs/tasarim.md#6-testler) bölümünde. Başlıcaları:
 
-- **Servis katmanı:** iş kuralları (onay kilidi, gerekçe zorunluluğu, silme yasağı, kural ayarı sürümleri).
-- **Ekranlar:** her rol kendi sayfalarını açabiliyor; öğrenci ekleme ve katalog işlemleri çalışıyor.
-- **Yetki:** öğrenci URL'deki numarayı değiştirerek başkasının kaydını açamıyor; bölüm başkanı ve öğrenci
-  doğrudan POST isteğiyle veri değiştiremiyor (403, veritabanı ve işlem kaydı değişmiyor).
-- **Ders seçimi ve talepler:** öğrenci yalnızca kendi listesinden ve izin verilen dönemlerde seçebiliyor;
-  talep kabul edilince ders listeye ekleniyor; öğrenci ve bölüm başkanı talep yanıtlayamıyor.
-- **Belgeler:** uzantısı `.pdf` yapılmış `.exe` gibi sahte dosyalar ve büyük dosyalar reddediliyor, diske
-  yazılmıyor; yeni sürüm eskisini silmiyor; öğrenci başkasının belgesini açamıyor, giriş yapmayan hiç açamıyor.
-- **Koordinatör işlemleri:** GANO (kaynağıyla) girilir; listeye gerekçeyle ders eklenir/çıkarılır, geçilmiş ders
-  çıkarılamaz; onaylı kayıt yalnızca gerekçeyle düzeltilir (eski/yeni değer işlem kaydında) veya iptal edilir, silinmez;
-  kural ayarında yeni değer yeni sürüm olur, eskisi kalır; bölüm başkanı ve öğrenci bunların hiçbirini yapamaz.
-- **Not girişi:** ÇAP/YDP not belgesi (transkript) yüklenmeden — ya da reddedilmişse — not onaya gönderilemez;
-  ana dal transkripti yetmez; onaylanana kadar not hesaba girmez; reddedilen giriş gerekçesiyle kalır; yalnızca
-  onaylı “alındı” kaydına ve dönemi gelmiş derse not girilir; öğrenci başkasının kaydına not giremez.
-- **Mesajlaşma ve ek belge isteği:** mesaj değiştirilemez ve silinemez; ek dosya belgelerle aynı kontrolden geçer;
-  öğrenci yalnızca kendi yazışmasını ve ekini görür; bölüm başkanı okur ama yazamaz, okundu bilgisini değiştirmez;
-  okunmamış mesaj rozeti; istek bekliyor → yüklendi → onaylandı / reddedildi olarak izlenir, reddedilince yeni sürüm
-  yüklenir; başka öğrenci isteğe yanıt veremez; resmî yazıyı yalnızca koordinatör yükler.
-- **Kural kontrolleri:** ÇAP GANO (ilk düşüş uyarı, ikinci düşüş / alt sınır altı kritik), üst üste ders almama,
-  azami süre, mezuniyet şartı; YDP ders planı alt sınırı, ana dal GANO, yandal ortalaması (üst üste iki dönem),
-  sertifika şartı; yalnızca onaylı kayıtlar sayılır; aynı sonuç yeni uyarı açmaz; kural değişince eski uyarı
-  yeniden yazılmaz, kapatılır; karar gerekçesiz verilemez ve öğrenci programına uygun olmalıdır.
-- **Demo verisi:** `seed_demo` beklenen veriyi kuruyor ve ikinci çalıştırmada çoğaltmıyor.
+- **Yetki:** öğrenci URL'deki numarayı değiştirerek başkasının kaydını, formunu, belgesini açamıyor; bölüm başkanı ve
+  öğrenci doğrudan POST isteğiyle veri değiştiremiyor (403, veritabanı ve işlem kaydı değişmiyor).
+- **Onay ve kayıtlar:** onaylı kayıt kilitli; düzeltme ve iptal gerekçeli; hiçbir kayıt silinmiyor; işlem kaydı
+  uygulamadan da doğrudan SQL ile de değiştirilemiyor.
+- **Kurallar:** her yönerge kontrolü; yalnızca onaylı kayıtlar sayılıyor; kural değişikliği yeni sürüm (madde ve dayanak
+  zorunlu); eski uyarılar yeniden yazılmıyor.
+- **Ders takibi:** protokol listesi, seçmeli yuvalar, dipnot muafiyetleri, her deneme ayrı, AKTS özeti, form çıktıları,
+  CSV toplu aktarım (önizleme, ya hep ya hiç).
+- **Belgeler ve mesajlaşma:** sahte uzantılı, JavaScript'li veya gizli veri taşıyan dosyalar reddediliyor ve diske
+  yazılmıyor; sürümler korunuyor; not belgesi yüklenmeden not onaya gönderilemiyor; mesajlar değiştirilemiyor.
+
+Güvenlik testleri (yerel sızma testi, bandit, pip-audit): [`docs/guvenlik.md`](docs/guvenlik.md).
 
 ## Roller
 
@@ -127,27 +165,41 @@ katmanı da aynı kontrolü ayrıca yapar.
 
 ```
 config/                 Django ayarları ve ana URL'ler
-hesaplar/               Kullanıcı modeli (rol alanı) ve rol_gerekli yetki dekoratörü
+hesaplar/               Kullanıcı modeli (rol alanı), rol_gerekli yetki dekoratörü, şifre değiştirme
 takip/
-  models.py             Ders, protokol, öğrenci, ders denemesi, kural ayarı, işlem kaydı
+  models.py             Ders, protokol, öğrenci, ders denemesi, belge, mesaj, kural ayarı, işlem kaydı
   services.py           Veriyi değiştiren TÜM işlemler buradan geçer ve işlem kaydına yazılır
+  kurallar.py           Yönerge kural kontrolleri (yalnızca hesaplar, uyarı üretir)
+  csv_aktarim.py        CSV ile toplu aktarım (satırları servis katmanına verir)
+  gorunum.py            İşlem kodlarının ve değerlerin Türkçe gösterimi
   views.py              Ekranlar (yalnızca servis katmanını çağırır)
-  management/commands/  seed_demo komutu
-  tests/                Testler
-templates/              Ortak şablonlar (base.html, giriş, 403)
+  management/commands/  seed_demo (demo verisi), kural_kontrol (günlük kontrol)
+  tests/                Otomatik testler
+templates/              Ortak şablonlar (base.html, giriş, Türkçe hata sayfaları)
+static/css/selcuk.css   Kurumsal tema (lacivert-sarı)
+docs/                   Tasarım açıklaması ve güvenlik belgesi
+guvenlik/sizma_testi.py Yerel sızma testi betiği
+Dockerfile, docker-compose.yml, docker/   Docker imajı
+.github/workflows/      GitHub'da temiz ortam testi
 ```
 
 ## Durum
 
-İlk sürüm (Ekim 2026): giriş ve roller, öğrenci ekleme, ders kataloğu, öğrenci ders listesi ve AKTS
-özeti, işlem geçmişi, demo verisi. Sonra eklenenler: onay / ret ekranı, öğrencinin ders seçimi ve ders talepleri, belge yükleme ve inceleme,
-koordinatörün öğrenci kartı işlemleri (GANO, ders listesi, geriye dönük kayıt, düzeltme / iptal), kural ayarları ekranı,
-öğrencinin dönem sonu not girişi (ÇAP/YDP not belgesi şartıyla) ve koordinatörün not onayı,
-koordinatör ↔ öğrenci mesajlaşma (ekli dosya, okunmamış rozeti), ek belge isteği ve koordinatörün belge yüklemesi,
-yönerge kural kontrolleri (kalıcı, sürümlü uyarılar) ve koordinatörün mezuniyet / sertifika / kayıt silme kararı.
+Final sürümü (Aralık 2026). Hocanın ara sınav geri bildirimindeki 9 başlığın tamamı ele alındı:
 
-Henüz yapılmayanlar:
+- **Ders takibi:** protokol ders listesi, seçmeli yuvalar, 8 protokol dipnotu ve muafiyetler, her denemenin ayrı
+  görünmesi, tamamlanan / kalan ders ve AKTS özeti, koordinatörün gerekçeli ders ekleme / çıkarması, katalog düzenleme.
+- **Onay ve kayıtlar:** onay bekliyor → onaylandı (kilitli), gerekçeli ret / düzeltme / iptal, silinmeyen kayıtlar,
+  değiştirilemez işlem kaydı (bölüm başkanı görür), geriye dönük giriş ve **CSV toplu aktarım**.
+- **Yönerge kuralları:** sürümlü kural ayarları (madde ve dayanakla), kalıcı uyarılar, koordinatörün mezuniyet /
+  sertifika / kayıt silme kararı, **FORM01** ve protokol formu çıktısı.
+- **Belge ve mesajlaşma:** sürümlü belgeler, ek belge isteği, dönem sonu not belgesi şartı, zararlı içerik denetimi,
+  yetkili erişim, kalıcı mesajlaşma, mesaja ek, yeni mesaj rozeti.
+- **Güvenlik, arayüz, teslim:** sunucu tarafı yetki, Türkçe hata sayfaları, sızma testi; Selçuk kurumsal arayüzü,
+  mobil görünüm; Docker imajı ve temiz ortam testi.
 
+Bilinen sınırlar (e-posta bildirimi, antivirüs, SSO) ve yönerge yorumları: [`docs/tasarim.md`](docs/tasarim.md#5-yönerge-yorumları-ve-hocaya-bildirilen-çelişkiler),
+[`docs/guvenlik.md`](docs/guvenlik.md#4-bilinen-sınırlar).
 
 ## Canlıya alma (PythonAnywhere)
 
@@ -186,7 +238,8 @@ Aşağıda `KULLANICI` yerine PythonAnywhere kullanıcı adınızı yazın.
 
 **Güncelleme** (yeni kodu yayına almak): Bash konsolunda
 ```bash
-cd ~/cap-yandal-takip && git pull
+cd ~/cap-yandal-takip && cp db.sqlite3 ~/db_yedek_$(date +%Y%m%d_%H%M).sqlite3   # önce yedek
+git pull
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py collectstatic --noinput
