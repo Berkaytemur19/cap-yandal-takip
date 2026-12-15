@@ -49,6 +49,17 @@ class SeedDemoTest(TestCase):
         self.assertEqual(sum(s.ders.akts for s in satirlar), 135)
         self.assertEqual(satirlar.filter(ders__kod='TS5').count(), 3)
 
+    def test_cap_protokolunun_8_dipnotu_ve_ornek_muafiyetler(self):
+        protokol = Protokol.objects.get(program_turu=ProgramTuru.CAP)
+        self.assertEqual(protokol.dipnotlar.count(), 8)
+        # Dipnot 2 bir 5. yarıyıl seçmelisine muafiyet verir: Burak'ın boş TS5 yuvasına yerleşmiş olmalı.
+        burak = Ogrenci.objects.get(ogrenci_no='25330102')
+        yuva = burak.ders_listesi.get(secilen_ders__kod='3301561')
+        self.assertEqual(yuva.ders.kod, 'TS5')
+        self.assertTrue(yuva.tamamlandi)
+        elif_ = Ogrenci.objects.get(ogrenci_no='24330101')
+        self.assertTrue(elif_.ders_listesi.get(ders__kod='3301651').tamamlandi)
+
     def test_ydp_protokolu_yonerge_alt_sinirini_karsilar(self):
         satirlar = Protokol.objects.get(program_turu=ProgramTuru.YDP).dersler.select_related('ders')
         self.assertGreaterEqual(sum(s.ders.akts for s in satirlar), 30)
@@ -62,7 +73,7 @@ class SeedDemoTest(TestCase):
         self.assertEqual(Ogrenci.objects.filter(program_turu=ProgramTuru.CAP).count(), 2)
         self.assertEqual(Ogrenci.objects.filter(program_turu=ProgramTuru.YDP).count(), 2)
         elif_ = Ogrenci.objects.get(ogrenci_no='24330101')
-        self.assertEqual(elif_.ders_ozeti()['tamamlanan_akts'], 25)
+        self.assertEqual(elif_.ders_ozeti()['tamamlanan_akts'], 29)  # 25 geçilen + 4 dipnot 4 muafiyeti (Yapay Zeka)
         self.assertEqual(elif_.gano_kayitlari.count(), 3)
         # Kaldığı ders iki denemeyle görünür: eski KALDI (onaylı) + bu dönem ALINDI (bekliyor).
         denemeler = DersDenemesi.objects.filter(liste_kalemi__ogrenci=elif_, liste_kalemi__ders__kod='3301354')

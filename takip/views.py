@@ -18,9 +18,9 @@ from hesaplar.yetki import rol_gerekli
 
 from . import kurallar, services
 from .forms import (
-    BelgeIstegiForm, BelgeYukleForm, DenemeDuzeltForm, DenemeForm, DersForm, DersSecForm, GanoForm,
-    IstekYanitForm, KararForm, KoordinatorBelgeForm, KuralAyariForm, ListeyeDersEkleForm, MesajForm, OgrenciEkleForm,
-    OzelNotForm, TalepForm,
+    BelgeIstegiForm, BelgeYukleForm, DenemeDuzeltForm, DenemeForm, DipnotMuafiyetiForm, DersForm, DersSecForm,
+    GanoForm, IstekYanitForm, KararForm, KoordinatorBelgeForm, KuralAyariForm, ListeyeDersEkleForm, MesajForm,
+    OgrenciEkleForm, OzelNotForm, SecmeliAtaForm, TalepForm,
 )
 from .models import (
     Belge, BelgeDurumu, BelgeIstegi, BelgeTuru, Ders, DersDenemesi, DersTalebi, HarfNotu, IslemKaydi,
@@ -81,13 +81,30 @@ def ogrenci_listesi(request):
     })
 
 
+def _dipnot_durumlari(ogrenci):
+    """Protokol dipnotları ve öğrenciye uygulanıp uygulanmadığı: [(dipnot, geçerli muafiyet veya None), ...]."""
+    uygulananlar = {
+        m.dipnot_id: m for m in ogrenci.dipnot_muafiyetleri.select_related('deneme', 'ana_dal_donemi')
+        if m.gecerli
+    }
+    return [(d, uygulananlar.get(d.pk)) for d in ogrenci.protokol.dipnotlar.select_related('muaf_ders')]
+
+
 def _ders_listesi_baglami(ogrenci):
     kalemler = list(
-        ogrenci.ders_listesi.select_related('ders', 'cikaran')
-        .prefetch_related('denemeler__donem', 'denemeler__not_girisleri')
+        ogrenci.ders_listesi.select_related('ders', 'secilen_ders', 'cikaran')
+        .prefetch_related('denemeler__donem', 'denemeler__not_girisleri', 'denemeler__dipnot_muafiyeti__dipnot')
         .order_by('yariyil', 'ders__kod')
     )
+    dipnotlar = _dipnot_durumlari(ogrenci)
+    # Ders listesinde hangi dersin yanında dipnot işareti çıkacağı: {ders_id: [no, ...]}
+    dipnot_isaretleri = {}
+    for d, _ in dipnotlar:
+        dipnot_isaretleri.setdefault(d.muaf_ders_id, []).append(d.no)
+    for k in kalemler:
+        k.dipnot_nolari = dipnot_isaretleri.get(k.gorunen_ders.pk, [])
     return {
+        'dipnotlar': dipnotlar,
         'ogrenci': ogrenci,
         'kalemler': [k for k in kalemler if k.listede],
         'cikarilanlar': [k for k in kalemler if not k.listede],
@@ -111,6 +128,7 @@ def _ogrenci_detay_sayfasi(request, ogrenci, **formlar):
         baglam['ozel_not_form'] = formlar.get('ozel_not_form') or OzelNotForm()
         baglam['belge_form'] = formlar.get('belge_form') or KoordinatorBelgeForm(donemler=donemler)
         baglam['istek_form'] = formlar.get('istek_form') or BelgeIstegiForm(donemler=donemler)
+        baglam['dipnot_form'] = formlar.get('dipnot_form') or DipnotMuafiyetiForm(ogrenci=ogrenci)
         baglam['karar_form'] = formlar.get('karar_form') or KararForm(
             ogrenci=ogrenci, secenekler=services.KARARLAR[ogrenci.program_turu])
     return render(request, 'takip/ogrenci_detay.html', baglam, status=400 if formlar else 200)
@@ -184,10 +202,47 @@ def listeye_ders_ekle(request, pk):
     return _ogrenci_detay_sayfasi(request, ogrenci, liste_form=form)
 
 
+@require_POST
+@rol_gerekli(KOORD)
+def dipnot_uygula(request, pk):
+    ogrenci = get_object_or_404(Ogrenci.objects.select_related('protokol'), pk=pk)
+    form = DipnotMuafiyetiForm(request.POST, ogrenci=ogrenci)
+    if form.is_valid():
+        v = form.cleaned_data
+        try:
+            with transaction.atomic():
+                donem = services.donem_bul_veya_ekle(request.user, v['yil'], v['donem_turu'])
+                muafiyet = services.dipnot_muafiyeti_uygula(
+                    request.user, ogrenci, v['dipnot'], donem, v['ana_dal_notu'], v['aciklama'], v['belge'])
+        except services.IslemHatasi as hata:
+            form.add_error(None, str(hata))
+        else:
+            messages.success(request, f'Dipnot {muafiyet.dipnot.no} uygulandı: {muafiyet.dipnot.muaf_ders} muaf sayıldı.')
+            return redirect('ogrenci_detay', pk=ogrenci.pk)
+    return _ogrenci_detay_sayfasi(request, ogrenci, dipnot_form=form)
+
+
+@require_POST
+@rol_gerekli(KOORD)
+def secmeli_ata(request, pk):
+    kalem = get_object_or_404(OgrenciDers.objects.select_related('ders'), pk=pk)
+    form = SecmeliAtaForm(request.POST, kalem=kalem)
+    if not form.is_valid():
+        messages.error(request, _form_hatalari(form))
+        return redirect('kalem_detay', pk=kalem.pk)
+    try:
+        services.secmeli_ata(request.user, kalem, form.cleaned_data['ders'], form.cleaned_data['gerekce'].strip())
+    except services.IslemHatasi as hata:
+        messages.error(request, str(hata))
+    else:
+        messages.success(request, f'{kalem.ders.ad} yuvasına {form.cleaned_data["ders"]} atandı.')
+    return redirect('kalem_detay', pk=kalem.pk)
+
+
 @rol_gerekli(KOORD)
 def kalem_detay(request, pk):
     """Öğrencinin listesindeki bir ders: denemeleri, yeni deneme girişi, düzeltme ve iptal."""
-    kalem = get_object_or_404(OgrenciDers.objects.select_related('ogrenci', 'ders'), pk=pk)
+    kalem = get_object_or_404(OgrenciDers.objects.select_related('ogrenci', 'ders', 'secilen_ders'), pk=pk)
     form = DenemeForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         v = form.cleaned_data
@@ -207,6 +262,7 @@ def kalem_detay(request, pk):
     })) for d in denemeler]
     return render(request, 'takip/kalem_detay.html', {
         'kalem': kalem, 'ogrenci': kalem.ogrenci, 'form': form, 'satirlar': satirlar,
+        'secmeli_form': SecmeliAtaForm(kalem=kalem) if kalem.yuva_mu else None,
     }, status=400 if form.errors else 200)
 
 
@@ -476,26 +532,30 @@ def ders_katalogu(request):
     if request.method == 'POST' and form.is_valid():
         v = form.cleaned_data
         try:
-            ders = services.katalog_dersi_ekle(request.user, v['kod'], v['ad'], v['akts'], v['tur'])
+            ders = services.katalog_dersi_ekle(request.user, v['kod'], v['ad'], v['akts'], v['tur'], v['havuz'])
         except services.IslemHatasi as hata:
-            form.add_error('kod', str(hata))
+            form.add_error(None, str(hata))
         else:
             messages.success(request, f'{ders} kataloğa eklendi.')
             return redirect('ders_katalogu')
-    dersler = Ders.objects.all().order_by('-aktif', 'kod')
+    dersler = Ders.objects.select_related('havuz').order_by('-aktif', 'kod')
     return render(request, 'takip/ders_katalogu.html', {'form': form, 'dersler': dersler})
 
 
 @rol_gerekli(KOORD)
 def ders_duzenle(request, pk):
     ders = get_object_or_404(Ders, pk=pk)
-    baslangic = {'kod': ders.kod, 'ad': ders.ad, 'akts': ders.akts, 'tur': ders.tur}
+    baslangic = {'kod': ders.kod, 'ad': ders.ad, 'akts': ders.akts, 'tur': ders.tur, 'havuz': ders.havuz}
     form = DersForm(request.POST or None, initial=baslangic, kod_degistirilemez=True)
     if request.method == 'POST' and form.is_valid():
         v = form.cleaned_data
-        services.katalog_dersi_guncelle(request.user, ders, v['ad'], v['akts'], v['tur'])
-        messages.success(request, f'{ders} güncellendi.')
-        return redirect('ders_katalogu')
+        try:
+            services.katalog_dersi_guncelle(request.user, ders, v['ad'], v['akts'], v['tur'], v['havuz'])
+        except services.IslemHatasi as hata:
+            form.add_error(None, str(hata))
+        else:
+            messages.success(request, f'{ders} güncellendi.')
+            return redirect('ders_katalogu')
     return render(request, 'takip/ders_duzenle.html', {'form': form, 'ders': ders})
 
 

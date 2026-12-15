@@ -29,14 +29,14 @@
       <tbody>
       {% for d in g.denemeler %}
         <tr>
-          <td>{{ d.liste_kalemi.ders.kod }}</td>
-          <td>{{ d.liste_kalemi.ders.ad }}</td>
-          <td class="text-end">{{ d.liste_kalemi.ders.akts }}</td>
-          <td><select name="harf_{{ d.pk }}" class="form-select form-select-sm" aria-label="{{ d.liste_kalemi.ders.kod }} harf notu" {% if not g.transkript %}disabled{% endif %}>
+          <td>{{ d.liste_kalemi.gorunen_ders.kod }}</td>
+          <td>{{ d.liste_kalemi.gorunen_ders.ad }}</td>
+          <td class="text-end">{{ d.liste_kalemi.gorunen_ders.akts }}</td>
+          <td><select name="harf_{{ d.pk }}" class="form-select form-select-sm" aria-label="{{ d.liste_kalemi.gorunen_ders.kod }} harf notu" {% if not g.transkript %}disabled{% endif %}>
             <option value="">—</option>
             {% for deger, ad in harf_notlari %}<option value="{{ deger }}">{{ ad }}</option>{% endfor %}
           </select></td>
-          <td><select name="durum_{{ d.pk }}" class="form-select form-select-sm" aria-label="{{ d.liste_kalemi.ders.kod }} sonuç" {% if not g.transkript %}disabled{% endif %}>
+          <td><select name="durum_{{ d.pk }}" class="form-select form-select-sm" aria-label="{{ d.liste_kalemi.gorunen_ders.kod }} sonuç" {% if not g.transkript %}disabled{% endif %}>
             <option value="">—</option>
             <option value="GECTI">Geçti</option>
             <option value="KALDI">Kaldı</option>
@@ -62,7 +62,7 @@
   {% for n in gecmis %}
     <tr>
       <td>{{ n.deneme.donem }}</td>
-      <td>{{ n.deneme.liste_kalemi.ders.kod }} {{ n.deneme.liste_kalemi.ders.ad }}</td>
+      <td>{{ n.deneme.liste_kalemi.gorunen_ders.kod }} {{ n.deneme.liste_kalemi.gorunen_ders.ad }}</td>
       <td>{{ n.harf_notu }}</td>
       <td>{{ n.get_durum_display }}</td>
       <td><span class="badge bg-{{ n.onay_durumu|rozet }}">{{ n.get_onay_durumu_display }}</span>

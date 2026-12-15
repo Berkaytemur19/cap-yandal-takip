@@ -2,8 +2,9 @@ from django import forms
 from django.core.validators import RegexValidator
 
 from .models import (
-    DONEMLI_BELGE_TURLERI, OGRENCI_BELGE_TURLERI, AkademikDonem, BelgeTuru, DenemeDurumu, Ders, DersDenemesi, DersTuru, DonemTuru, HarfNotu,
-    KayitDurumu, OgrenciDers, OnayDurumu, ProgramTuru, Protokol,
+    DONEMLI_BELGE_TURLERI, OGRENCI_BELGE_TURLERI, AkademikDonem, Belge, BelgeDurumu, BelgeTuru, DenemeDurumu, Ders,
+    DersDenemesi, DersTuru, DonemTuru, HarfNotu, KayitDurumu, OgrenciDers, OnayDurumu, ProgramTuru, Protokol,
+    ProtokolDipnotu,
 )
 
 
@@ -46,6 +47,11 @@ class DersForm(BootstrapMixin, forms.Form):
     ad = forms.CharField(max_length=200)
     akts = forms.IntegerField(label='AKTS', min_value=1, max_value=60)
     tur = forms.ChoiceField(label='Tür', choices=DersTuru.choices)
+    havuz = forms.ModelChoiceField(
+        label='Seçmeli havuzu', queryset=Ders.objects.filter(tur=DersTuru.SECMELI_HAVUZ), required=False,
+        empty_label='— Seçmeli ders değilse boş bırakın —',
+        help_text='Yalnızca "Seçmeli ders" türü için: dersin dolduracağı yuva (ör. 5. Yarıyıl Teknik Seçmeli).',
+    )
 
     def __init__(self, *args, kod_degistirilemez=False, **kwargs):
         super().__init__(*args, **kwargs)
@@ -81,7 +87,9 @@ class DersSecForm(forms.Form):
         self.fields['kalemler'].queryset = (
             ogrenci.ders_listesi.filter(listede=True, ders__aktif=True)
             .exclude(pk__in=tamamlanan)
-            .select_related('ders')
+            # Boş seçmeli yuvası seçilemez: önce koordinatör havuzdan ders atar (öğrenci talep gönderebilir).
+            .exclude(ders__tur=DersTuru.SECMELI_HAVUZ, secilen_ders__isnull=True)
+            .select_related('ders', 'secilen_ders')
             .prefetch_related('denemeler__donem')
             .order_by('yariyil', 'ders__kod')
         )
@@ -109,7 +117,10 @@ class TalepForm(BootstrapMixin, forms.Form):
         super().__init__(*args, **kwargs)
         listedeki = ogrenci.ders_listesi.filter(listede=True).exclude(
             ders__tur=DersTuru.SECMELI_HAVUZ).values('ders')
-        self.fields['ders'].queryset = Ders.objects.filter(aktif=True).exclude(pk__in=listedeki)
+        yuvadaki = ogrenci.ders_listesi.filter(listede=True, secilen_ders__isnull=False).values('secilen_ders')
+        self.fields['ders'].queryset = (Ders.objects.filter(aktif=True).exclude(tur=DersTuru.SECMELI_HAVUZ)
+                                        .exclude(pk__in=listedeki).exclude(pk__in=yuvadaki))
+        self.fields['ders'].help_text = 'Seçmeli dersinizi de buradan isteyebilirsiniz; kabul edilirse ilgili yuvaya yerleşir.'
 
     def clean(self):
         veri = super().clean()
@@ -191,6 +202,38 @@ class DenemeDuzeltForm(DenemeForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         del self.fields['geriye_donuk']
+
+
+class SecmeliAtaForm(BootstrapMixin, forms.Form):
+    ders = forms.ModelChoiceField(label='Havuzdaki ders', queryset=Ders.objects.none())
+    gerekce = forms.CharField(label='Gerekçe', max_length=500)
+
+    def __init__(self, *args, kalem, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['ders'].queryset = Ders.objects.filter(havuz=kalem.ders, aktif=True).order_by('kod')
+
+
+class DipnotMuafiyetiForm(BootstrapMixin, DonemAlanlariMixin):
+    """Koordinatörün protokol dipnotunu öğrenciye uygulaması. Dönem alanları: ana dal dersinin alındığı dönem."""
+
+    dipnot = forms.ModelChoiceField(label='Dipnot', queryset=ProtokolDipnotu.objects.none())
+    ana_dal_notu = forms.ChoiceField(label='Ana dal ders notu', choices=[('', '—')] + HarfNotu.choices)
+    belge = forms.ModelChoiceField(
+        label='Dayanak belge', queryset=Belge.objects.none(), required=False,
+        empty_label='— Belge seçilmedi —', help_text='Öğrencinin yüklediği muafiyet formu veya ana dal transkripti.',
+    )
+    aciklama = forms.CharField(label='Açıklama / gerekçe', max_length=500)
+
+    def __init__(self, *args, ogrenci, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['yil'].label = 'Ana dal dersinin yılı'
+        self.fields['donem_turu'].label = 'Dönemi'
+        self.fields['dipnot'].queryset = ogrenci.protokol.dipnotlar.select_related('muaf_ders')
+        self.fields['dipnot'].label_from_instance = (
+            lambda d: f'{d.no}) {d.ana_dal_ders_kodu} {d.ana_dal_ders_adi} → {d.muaf_ders.kod} {d.muaf_ders.ad}')
+        self.fields['belge'].queryset = ogrenci.belgeler.filter(
+            tur__in=[BelgeTuru.MUAFIYET_FORMU, BelgeTuru.ANA_DAL_TRANSKRIPTI, BelgeTuru.DIGER]).exclude(
+            durum=BelgeDurumu.REDDEDILDI)
 
 
 class KuralAyariForm(BootstrapMixin, forms.Form):

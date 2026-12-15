@@ -72,7 +72,7 @@ class HarfNotu(models.TextChoices):
     FF = 'FF', 'FF'
 
 
-# GANO hesabı için katsayılar (kural motoru sonraki oturumda kullanacak).
+# Harf notu katsayılarının varsayılanları. Hesaplarda bunlar değil, kural ayarlarındaki (sürümlü) değerler kullanılır.
 NOT_KATSAYISI = {
     'AA': Decimal('4.0'), 'BA': Decimal('3.5'), 'BB': Decimal('3.0'),
     'CB': Decimal('2.5'), 'CC': Decimal('2.0'), 'DC': Decimal('1.5'),
@@ -106,7 +106,10 @@ class KayitDurumu(models.TextChoices):
 
 class DersTuru(models.TextChoices):
     ZORUNLU = 'ZORUNLU', 'Zorunlu'
-    SECMELI_HAVUZ = 'SECMELI_HAVUZ', 'Seçmeli havuzu'
+    # Protokoldeki "5. Yarıyıl Teknik Seçmeli" gibi satırlar: öğrencinin listesinde bir yuva açar.
+    SECMELI_HAVUZ = 'SECMELI_HAVUZ', 'Seçmeli yuvası (havuz)'
+    # Bir havuza bağlı gerçek seçmeli ders (ör. 3301561 Sinyal İşleme → 5. yarıyıl havuzu).
+    SECMELI = 'SECMELI', 'Seçmeli ders'
 
 
 # ---------------------------------------------------------------------------
@@ -144,6 +147,10 @@ class Ders(SilinmezModel):
     ad = models.CharField(max_length=200)
     akts = models.PositiveSmallIntegerField('AKTS', validators=[MinValueValidator(1), MaxValueValidator(60)])
     tur = models.CharField('tür', max_length=20, choices=DersTuru.choices, default=DersTuru.ZORUNLU)
+    havuz = models.ForeignKey(
+        'self', on_delete=models.PROTECT, null=True, blank=True, related_name='havuz_dersleri',
+        verbose_name='seçmeli havuzu', help_text='Yalnızca seçmeli dersler için: hangi yuvayı doldurabileceği.',
+    )
     aktif = models.BooleanField(default=True)
 
     class Meta:
@@ -182,6 +189,31 @@ class ProtokolDersi(SilinmezModel):
         verbose_name = 'Protokol dersi'
         verbose_name_plural = 'Protokol dersleri'
         ordering = ['protokol', 'yariyil', 'ders__kod']
+
+
+class ProtokolDipnotu(SilinmezModel):
+    """Protokol formunun altındaki numaralı özel şart (dipnot muafiyeti).
+
+    Örnek (EEM → Bilgisayar, dipnot 1): öğrenci ana dalda 3302458 Veri Yapıları dersini alırsa
+    3301354 Veri Yapıları ve Uygulamaları dersinden muaf sayılır. Muaf olunan ders bir seçmeli olabilir;
+    o zaman öğrencinin ilgili havuzundaki boş bir yuvaya yerleşir.
+    """
+
+    protokol = models.ForeignKey(Protokol, on_delete=models.PROTECT, related_name='dipnotlar')
+    no = models.PositiveSmallIntegerField('dipnot no')
+    ana_dal_ders_kodu = models.CharField('ana dal ders kodu', max_length=20)
+    ana_dal_ders_adi = models.CharField('ana dal ders adı', max_length=200)
+    muaf_ders = models.ForeignKey(Ders, on_delete=models.PROTECT, related_name='+', verbose_name='muaf sayılan ders')
+    metin = models.TextField('protokoldeki metin')
+
+    class Meta:
+        verbose_name = 'Protokol dipnotu'
+        verbose_name_plural = 'Protokol dipnotları'
+        ordering = ['protokol', 'no']
+        constraints = [models.UniqueConstraint(fields=['protokol', 'no'], name='benzersiz_dipnot')]
+
+    def __str__(self):
+        return f'Dipnot {self.no}: {self.ana_dal_ders_kodu} → {self.muaf_ders.kod}'
 
 
 # ---------------------------------------------------------------------------
@@ -276,6 +308,12 @@ class OgrenciDers(SilinmezModel):
     ekleme_gerekcesi = models.TextField('ekleme gerekçesi', blank=True)
     ekleyen = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
 
+    # Seçmeli yuvası (ders.tur == SECMELI_HAVUZ) için koordinatörün atadığı gerçek ders.
+    secilen_ders = models.ForeignKey(
+        Ders, on_delete=models.PROTECT, null=True, blank=True, related_name='+', verbose_name='yuvaya atanan ders',
+    )
+    secim_gerekcesi = models.TextField('atama gerekçesi', blank=True)
+
     cikarma_gerekcesi = models.TextField('çıkarma gerekçesi', blank=True)
     cikaran = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+', null=True, blank=True,
@@ -288,7 +326,21 @@ class OgrenciDers(SilinmezModel):
         ordering = ['ogrenci', 'yariyil', 'ders__kod']
 
     def __str__(self):
-        return f'{self.ogrenci.ogrenci_no} — {self.ders}'
+        return f'{self.ogrenci.ogrenci_no} — {self.gorunen_ders}'
+
+    @property
+    def gorunen_ders(self):
+        """Ekranda gösterilecek ders: seçmeli yuvasına ders atanmışsa o ders, değilse listedeki ders."""
+        return self.secilen_ders if self.secilen_ders_id else self.ders
+
+    @property
+    def yuva_mu(self):
+        return self.ders.tur == DersTuru.SECMELI_HAVUZ
+
+    @property
+    def bos_yuva(self):
+        """Henüz gerçek ders atanmamış seçmeli yuvası."""
+        return self.yuva_mu and not self.secilen_ders_id
 
     # Not: aşağıdaki özellikler prefetch_related('denemeler') ile birlikte verimli çalışır.
     @property
@@ -366,6 +418,40 @@ class DersDenemesi(SilinmezModel):
         super().save(*args, **kwargs)
 
 
+class DipnotMuafiyeti(SilinmezModel):
+    """Bir protokol dipnotunun öğrenciye uygulanması. Ders listesinde onaylı bir 'Muaf' denemesi açar.
+
+    Geçerliliği bu denemeye bağlıdır: koordinatör denemeyi gerekçeyle iptal ederse muafiyet de geçersizdir
+    (kayıt silinmez, işlem geçmişinde kalır).
+    """
+
+    ogrenci = models.ForeignKey(Ogrenci, on_delete=models.PROTECT, related_name='dipnot_muafiyetleri')
+    dipnot = models.ForeignKey(ProtokolDipnotu, on_delete=models.PROTECT, related_name='uygulamalar')
+    deneme = models.OneToOneField(DersDenemesi, on_delete=models.PROTECT, related_name='dipnot_muafiyeti')
+    ana_dal_donemi = models.ForeignKey(
+        AkademikDonem, on_delete=models.PROTECT, related_name='+', verbose_name='ana dal dersinin alındığı dönem',
+    )
+    ana_dal_notu = models.CharField('ana dal ders notu', max_length=2, choices=HarfNotu.choices)
+    belge = models.ForeignKey(
+        'Belge', on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+        verbose_name='dayanak belge (muafiyet formu)',
+    )
+    aciklama = models.TextField('açıklama / gerekçe')
+    uygulayan = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+
+    class Meta:
+        verbose_name = 'Dipnot muafiyeti'
+        verbose_name_plural = 'Dipnot muafiyetleri'
+        ordering = ['ogrenci', 'dipnot__no']
+
+    def __str__(self):
+        return f'{self.ogrenci.ogrenci_no} — {self.dipnot}'
+
+    @property
+    def gecerli(self):
+        return self.deneme.onay_durumu == OnayDurumu.ONAYLANDI
+
+
 class TalepDurumu(models.TextChoices):
     BEKLIYOR = 'BEKLIYOR', 'Bekliyor'
     KABUL = 'KABUL', 'Kabul edildi'
@@ -419,6 +505,8 @@ class BelgeTuru(models.TextChoices):
     # bu belge yüklenmeden onaya gönderilemez.
     TRANSKRIPT = 'TRANSKRIPT', 'ÇAP/YDP not belgesi (dönem sonu transkripti)'
     ANA_DAL_TRANSKRIPTI = 'ANA_DAL_TRANSKRIPTI', 'Ana dal transkripti (isteğe bağlı)'
+    # Rehber: protokol dipnotundaki özel şartı sağlayan öğrenci bu formla muafiyet başvurusu yapar.
+    MUAFIYET_FORMU = 'MUAFIYET_FORMU', 'Özel şartlı ders muafiyeti formu'
     RESMI_YAZI = 'RESMI_YAZI', 'Resmî yazı (ör. yönetim kurulu kararı)'
     DIGER = 'DIGER', 'Diğer'
 

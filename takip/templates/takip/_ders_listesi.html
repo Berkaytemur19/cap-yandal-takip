@@ -23,8 +23,15 @@
     {% with d=k.ozet_durum %}
     <tr>
       <td>{{ k.yariyil|default:"—" }}</td>
-      <td class="text-nowrap">{{ k.ders.kod }}</td>
-      <td>{{ k.ders.ad }}{% if not k.ders.aktif %} <span class="badge bg-secondary">katalogda pasif</span>{% endif %}</td>
+      <td class="text-nowrap">{{ k.gorunen_ders.kod }}</td>
+      <td>
+        {% if k.yuva_mu %}
+          {% if k.secilen_ders %}{{ k.secilen_ders.ad }}{% else %}<span class="text-muted">Ders atanmadı</span>{% endif %}
+          <div class="small text-muted">Seçmeli yuvası: {{ k.ders.ad }}</div>
+        {% else %}{{ k.ders.ad }}{% endif %}
+        {% for no in k.dipnot_nolari %}<sup class="badge rounded-pill bg-light text-dark border ms-1" title="Protokol dipnotu {{ no }}: muafiyet şartı var">{{ no }}</sup>{% endfor %}
+        {% if not k.gorunen_ders.aktif %} <span class="badge bg-secondary">katalogda pasif</span>{% endif %}
+      </td>
       <td class="text-end">{{ k.ders.akts }}</td>
       <td><span class="badge bg-{{ d.0|rozet }}">{{ d.1 }}</span></td>
       <td class="small">
@@ -33,6 +40,7 @@
             {{ den.donem }} · {{ den.harf_notu|default:"—" }} · {{ den.get_durum_display }}
             <span class="badge bg-{{ den.onay_durumu|rozet }}">{{ den.get_onay_durumu_display }}</span>
             {% if den.geriye_donuk %}<span class="badge bg-light text-dark border">geriye dönük</span>{% endif %}
+            {% if den.dipnot_muafiyeti %}<span class="badge bg-info text-dark">dipnot {{ den.dipnot_muafiyeti.dipnot.no }}</span>{% endif %}
             {% if den.red_gerekcesi %}<div class="text-danger">Ret: {{ den.red_gerekcesi }}</div>{% endif %}
             {% if den.iptal_gerekcesi %}<div class="text-muted">İptal: {{ den.iptal_gerekcesi }}</div>{% endif %}
             {% for n in den.not_girisleri.all %}{% if n.onay_durumu == 'BEKLIYOR' %}

@@ -6,26 +6,28 @@
 
 <div class="card mb-4"><div class="card-body">
   <h2 class="h6">Yeni ders</h2>
-  <form method="post" class="row g-2 align-items-start" novalidate>
+  <form method="post" class="row g-2 align-items-end" novalidate>
     {% csrf_token %}
+    {% for hata in form.non_field_errors %}<div class="col-12"><div class="alert alert-danger py-2 mb-0">{{ hata }}</div></div>{% endfor %}
     {% for alan in form %}
-      <div class="{% if alan.name == 'ad' %}col-md-5{% else %}col-md-2{% endif %}">
+      <div class="{% if alan.name == 'ad' %}col-md-4{% elif alan.name == 'havuz' %}col-md-3{% elif alan.name == 'akts' %}col-md-1{% else %}col-md-2{% endif %}">
+        <label class="form-label small mb-1" for="{{ alan.id_for_label }}">{{ alan.label }}</label>
         {{ alan }}
         {% for hata in alan.errors %}<div class="text-danger small">{{ hata }}</div>{% endfor %}
       </div>
     {% endfor %}
     <div class="col-md-1"><button class="btn btn-primary w-100">Ekle</button></div>
   </form>
-  <div class="form-text">Sıra: kod · ad · AKTS · tür</div>
+  <div class="form-text">Seçmeli ders eklerken türü “Seçmeli ders” seçip dolduracağı havuzu (yuvayı) belirtin.</div>
 </div></div>
 
 <div class="table-responsive">
 <table class="table bg-white align-middle">
-  <thead><tr><th>Kod</th><th>Ad</th><th class="text-end">AKTS</th><th>Tür</th><th>Durum</th><th></th></tr></thead>
+  <thead><tr><th>Kod</th><th>Ad</th><th class="text-end">AKTS</th><th>Tür</th><th>Havuz</th><th>Durum</th><th></th></tr></thead>
   <tbody>
   {% for d in dersler %}
     <tr class="{% if not d.aktif %}text-muted{% endif %}">
-      <td>{{ d.kod }}</td><td>{{ d.ad }}</td><td class="text-end">{{ d.akts }}</td><td>{{ d.get_tur_display }}</td>
+      <td>{{ d.kod }}</td><td>{{ d.ad }}</td><td class="text-end">{{ d.akts }}</td><td>{{ d.get_tur_display }}</td><td class="small">{{ d.havuz.ad|default:"—" }}</td>
       <td>{% if d.aktif %}<span class="badge bg-success">Aktif</span>{% else %}<span class="badge bg-secondary">Pasif</span>{% endif %}</td>
       <td class="text-end text-nowrap">
         <a class="btn btn-sm btn-outline-primary" href="{% url 'ders_duzenle' d.pk %}">Düzenle</a>

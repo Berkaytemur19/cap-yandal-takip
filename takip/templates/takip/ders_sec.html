@@ -35,10 +35,10 @@
         <tr>
           <td>{{ secenek.tag }}</td>
           <td>{{ k.yariyil|default:"—" }}</td>
-          <td class="text-nowrap"><label for="{{ secenek.id_for_label }}">{{ k.ders.kod }}</label></td>
-          <td><label for="{{ secenek.id_for_label }}">{{ k.ders.ad }}</label>
-            {% if k.ders.tur == 'SECMELI_HAVUZ' %} <span class="badge bg-light text-dark border">seçmeli havuzu</span>{% endif %}</td>
-          <td class="text-end">{{ k.ders.akts }}</td>
+          <td class="text-nowrap"><label for="{{ secenek.id_for_label }}">{{ k.gorunen_ders.kod }}</label></td>
+          <td><label for="{{ secenek.id_for_label }}">{{ k.gorunen_ders.ad }}</label>
+            {% if k.yuva_mu %} <span class="badge bg-light text-dark border">{{ k.ders.ad }}</span>{% endif %}</td>
+          <td class="text-end">{{ k.gorunen_ders.akts }}</td>
           <td class="small">
             {% for den in k.denemeler.all %}
               <div>{{ den.donem }} · {{ den.get_durum_display }}
@@ -53,6 +53,8 @@
       </tbody>
     </table>
     </div>
+    <p class="small text-muted">Ders atanmamış seçmeli yuvaları (ör. 5. Yarıyıl Teknik Seçmeli) burada görünmez.
+      Almak istediğiniz seçmeli dersi aşağıdaki talep formundan isteyin; koordinatör kabul edince ders yuvanıza yerleşir.</p>
     <button class="btn btn-primary">Seçilen dersleri onaya gönder</button>
     <a class="btn btn-link" href="{% url 'benim' %}">Ders listeme dön</a>
   </div>
@@ -92,7 +94,7 @@
           <td>{{ t.istenen_metin }}<div class="text-muted">{{ t.aciklama }}</div></td>
           <td><span class="badge bg-{{ t.durum|rozet }}">{{ t.get_durum_display }}</span></td>
           <td>{{ t.yanit|default:"—" }}
-            {% if t.eklenen_kalem %}<div class="text-success">Listeye eklendi: {{ t.eklenen_kalem.ders.kod }}</div>{% endif %}</td>
+            {% if t.eklenen_kalem %}<div class="text-success">Listeye eklendi: {{ t.eklenen_kalem.gorunen_ders.kod }}</div>{% endif %}</td>
         </tr>
       {% empty %}
         <tr><td colspan="4" class="text-muted">Henüz talebiniz yok.</td></tr>

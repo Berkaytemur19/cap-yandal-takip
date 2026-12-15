@@ -1,0 +1,37 @@
+{% comment %}Protokol dipnotları (özel şartlı muafiyetler) ve öğrenciye uygulanma durumu.{% endcomment %}
+{% if dipnotlar %}
+<h2 class="h5 mt-4">Protokol dipnotları <small class="text-muted fs-6">özel şartlı ders muafiyetleri</small></h2>
+<p class="small text-muted">
+  {% if user.ogrenci_mi %}Ana dalınızda aşağıdaki derslerden birini aldıysanız ilgili dersten muaf sayılabilirsiniz.
+    Ana dal danışmanınıza ve koordinatöre imzalattığınız “Özel Şartlı Derslerin Muafiyeti” formunu
+    <a href="{% url 'belgelerim' %}">Belgelerim</a> sayfasından yükleyin; koordinatör inceleyip uygular.
+  {% else %}Protokol formunun altındaki numaralı şartlar. Uygulanan muafiyet ders listesinde onaylı bir “Muaf” kaydı açar;
+    gerekirse o kayıt <strong>Yönet</strong> sayfasından gerekçeyle iptal edilir.{% endif %}
+</p>
+<div class="table-responsive">
+<table class="table table-sm bg-white small align-middle">
+  <thead><tr><th>No</th><th>Ana dalda alınan ders</th><th>Muaf sayılan ders</th><th>Durum</th></tr></thead>
+  <tbody>
+  {% for d, m in dipnotlar %}
+    <tr>
+      <td>{{ d.no }}</td>
+      <td>{{ d.ana_dal_ders_kodu }} {{ d.ana_dal_ders_adi }}</td>
+      <td>{{ d.muaf_ders.kod }} {{ d.muaf_ders.ad }}{% if d.muaf_ders.havuz %} <span class="text-muted">({{ d.muaf_ders.havuz.ad }})</span>{% endif %}</td>
+      <td>{% if m %}<span class="badge bg-info text-dark">Uygulandı</span>
+            <div class="text-muted">{{ m.ana_dal_donemi }} · not {{ m.ana_dal_notu }}</div>
+          {% else %}<span class="text-muted">Uygulanmadı</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if dipnot_form %}
+<div class="card mb-4"><div class="card-body">
+  <h3 class="h6">Dipnot muafiyeti uygula</h3>
+  <p class="small text-muted mb-2">Ana dal notları sistemde tutulmadığı için şartı koordinatör belgeden kontrol eder.
+    Muaf sayılan ders bir seçmeliyse öğrencinin o havuzdaki boş yuvasına yerleşir.</p>
+  {% url 'dipnot_uygula' ogrenci.pk as dipnot_url %}
+  {% include 'takip/_satir_formu.html' with form=dipnot_form action=dipnot_url dugme='Muafiyeti uygula' %}
+</div></div>
+{% endif %}
+{% endif %}

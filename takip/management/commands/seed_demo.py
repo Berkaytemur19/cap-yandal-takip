@@ -21,7 +21,8 @@ from django.db import transaction
 from hesaplar.models import Kullanici, Rol
 from takip import services
 from takip.models import (
-    BelgeTuru, DenemeDurumu, Ders, DersTuru, KuralAyari, KuralProgrami, Ogrenci, Protokol, ProgramTuru,
+    BelgeTuru, DenemeDurumu, DipnotMuafiyeti, Ders, DersTuru, KuralAyari, KuralProgrami, Ogrenci, Protokol,
+    ProgramTuru,
 )
 
 DEMO_SIFRE = 'Demo.2026'
@@ -80,6 +81,57 @@ SECMELI_HAVUZLARI = [
     ('TS5', '5. Yarıyıl Teknik Seçmeli', 4, 5, 3),
     ('TS6', '6. Yarıyıl Teknik Seçmeli', 4, 6, 3),
     ('TS7', '7. Yarıyıl Teknik Seçmeli', 4, 7, 2),
+]
+
+# Protokol dipnotlarında adı geçen gerçek seçmeli dersler (kod, ad, AKTS, havuz). AKTS, protokoldeki yuva
+# değeri (4) kabul edildi.
+SECMELI_DERSLER = [
+    ('3301561', 'Sinyal İşleme', 4, 'TS5'),
+    ('3301568', 'Veri Madenciliği', 4, 'TS5'),
+    ('3301663', 'Gömülü Sistemler', 4, 'TS6'),
+    ('3301665', 'Robotik', 4, 'TS6'),
+    ('3301770', 'Veri İletişim Teknikleri', 4, 'TS7'),
+]
+
+# Protokol formunun altındaki özel şartlar (EEM → Bilgisayar). (no, ana dal kodu, ana dal dersi, muaf ders, metin)
+CAP_DIPNOTLARI = [
+    (1, '3302458', 'Veri Yapıları (4. Yarıyıl Teknik Seçmeli)', '3301354',
+     'Öğrenci Elektrik-Elektronik Müh. bölümünden 3302458 kodlu Veri Yapıları (4. Yarıyıl Teknik Seçmeli) dersini '
+     'alırsa 3301354 kodlu Veri Yapıları ve Uygulamaları dersinden muaf sayılacaktır.'),
+    (2, '3302758', 'Sayısal Sinyal İşleme (7. Yarıyıl Teknik Seçmeli)', '3301561',
+     'Öğrenci Elektrik-Elektronik Müh. bölümünden 3302758 kodlu Sayısal Sinyal İşleme (7. Yarıyıl Teknik Seçmeli) '
+     'dersini alırsa 3301561 kodlu Sinyal İşleme (5. Yarıyıl Teknik Seçmeli) dersinden muaf sayılacaktır.'),
+    (3, '3302459', 'Mühendislik Veri Madenciliği (4. Yarıyıl Teknik Seçmeli)', '3301568',
+     'Öğrenci Elektrik-Elektronik Müh. bölümünden 3302459 kodlu Mühendislik Veri Madenciliği (4. Yarıyıl Teknik '
+     'Seçmeli) dersini alırsa 3301568 kodlu Veri Madenciliği (5. Yarıyıl Teknik Seçmeli) dersinden muaf sayılacaktır.'),
+    (4, '3302561', 'Makine Öğrenmesi ve Yapay Zekâ (5. Yarıyıl Teknik Seçmeli)', '3301651',
+     'Öğrenci Elektrik-Elektronik Müh. bölümünden 3302561 kodlu Makine Öğrenmesi ve Yapay Zekâ (5. Yarıyıl Teknik '
+     'Seçmeli) dersini alırsa 3301651 kodlu Yapay Zeka dersinden muaf sayılacaktır.'),
+    (5, '3302659', 'Görüntü İşleme (6. Yarıyıl Teknik Seçmeli)', '3301653',
+     'Öğrenci Elektrik-Elektronik Müh. bölümünden 3302659 kodlu Görüntü İşleme (6. Yarıyıl Teknik Seçmeli) dersini '
+     'alırsa 3301653 kodlu Görüntü İşleme dersinden muaf sayılacaktır.'),
+    (6, '3302656', 'Gömülü Sistemler (6. Yarıyıl Teknik Seçmeli)', '3301663',
+     'Öğrenci Elektrik-Elektronik Müh. bölümünden 3302656 kodlu Gömülü Sistemler (6. Yarıyıl Teknik Seçmeli) '
+     'dersini alırsa 3301663 kodlu Gömülü Sistemler (6. Yarıyıl Teknik Seçmeli) dersinden muaf sayılacaktır.'),
+    (7, '3302563', 'Robotik Sistemlere Giriş (5. Yarıyıl Teknik Seçmeli)', '3301665',
+     'Öğrenci Elektrik-Elektronik Müh. bölümünden 3302563 kodlu Robotik Sistemlere Giriş (5. Yarıyıl Teknik '
+     'Seçmeli) dersini alırsa 3301665 kodlu Robotik (6. Yarıyıl Teknik Seçmeli) dersinden muaf sayılacaktır.'),
+    (8, '3302556', 'Veri İletişim Teknikleri (5. Yarıyıl Teknik Seçmeli)', '3301770',
+     'Öğrenci Elektrik-Elektronik Müh. bölümünden 3302556 kodlu Veri İletişim Teknikleri (5. Yarıyıl Teknik '
+     'Seçmeli) dersini alırsa 3301770 kodlu Veri İletişim Teknikleri (7. Yarıyıl Teknik Seçmeli) dersinden muaf '
+     'sayılacaktır.'),
+]
+
+# Seçmeli yuvası ve dipnot senaryoları (sentetik). Kayıt zaten varsa atlanır.
+# yuva: (öğrenci no, havuz kodu, atanacak ders, gerekçe)
+YUVA_ATAMALARI = [
+    ('24330101', 'TS5', '3301568', 'Öğrenciyle birlikte planlandı (sentetik demo).'),
+]
+# dipnot: (öğrenci no, dipnot no, ana dal yılı, dönemi, ana dal notu, açıklama)
+DIPNOT_SENARYOLARI = [
+    ('24330101', 4, 2025, 'GUZ', 'BA', 'Ana dal transkriptinde 3302561 dersi BA ile geçilmiş (sentetik demo).'),
+    # Muaf sayılan ders bir 5. yarıyıl seçmelisi: öğrencinin boş TS5 yuvasına yerleşir.
+    ('25330102', 2, 2025, 'BAHAR', 'BB', 'Ana dal transkriptinde 3302758 dersi BB ile geçilmiş (sentetik demo).'),
 ]
 
 # Sentetik yandal protokolü: 7 ders, 30 AKTS (YDP Md 5g: en az 30 AKTS ve 6 ders).
@@ -240,6 +292,11 @@ class Command(BaseCommand):
                 self._ogrenci(koord, protokoller, veri)
             for veri in NOT_SENARYOLARI:
                 self._not_senaryosu(koord, veri)
+            self._dipnotlar(koord, protokoller[CAP_PROTOKOL_ADI])
+            for veri in YUVA_ATAMALARI:
+                self._yuva_atamasi(koord, *veri)
+            for veri in DIPNOT_SENARYOLARI:
+                self._dipnot_senaryosu(koord, *veri)
             for ogrenci_no, adimlar in YAZISMALAR.items():
                 self._yazisma(koord, ogrenci_no, adimlar)
 
@@ -269,10 +326,10 @@ class Command(BaseCommand):
             raise CommandError(f"'{kullanici_adi}' hesabı var ama rolü {hesap.rol}; seed devam edemez.")
         return hesap
 
-    def _ders(self, koord, kod, ad, akts, tur):
+    def _ders(self, koord, kod, ad, akts, tur, havuz=None):
         ders = Ders.objects.filter(kod=kod).first()
         self._eklendi(ders is None)
-        return ders or services.katalog_dersi_ekle(koord, kod, ad, akts, tur)
+        return ders or services.katalog_dersi_ekle(koord, kod, ad, akts, tur, havuz)
 
     def _katalog(self, koord):
         dersler = {}
@@ -280,6 +337,8 @@ class Command(BaseCommand):
             dersler[kod] = self._ders(koord, kod, ad, akts, DersTuru.ZORUNLU)
         for kod, ad, akts, _, _ in SECMELI_HAVUZLARI:
             dersler[kod] = self._ders(koord, kod, ad, akts, DersTuru.SECMELI_HAVUZ)
+        for kod, ad, akts, havuz in SECMELI_DERSLER:
+            dersler[kod] = self._ders(koord, kod, ad, akts, DersTuru.SECMELI, dersler[havuz])
         return dersler
 
     def _protokoller(self, koord, dersler):
@@ -370,3 +429,30 @@ class Command(BaseCommand):
                 services.mesaj_gonder(ogrenci.kullanici, adim[1])
             else:
                 services.mesaj_gonder(koord, adim[1], ogrenci=ogrenci)
+
+    def _dipnotlar(self, koord, protokol):
+        for no, kod, ad, muaf_kod, metin in CAP_DIPNOTLARI:
+            yok = not protokol.dipnotlar.filter(no=no).exists()
+            self._eklendi(yok)
+            if yok:
+                services.protokol_dipnotu_ekle(koord, protokol, no, kod, ad, Ders.objects.get(kod=muaf_kod), metin)
+
+    def _yuva_atamasi(self, koord, ogrenci_no, havuz_kodu, ders_kodu, gerekce):
+        ogrenci = Ogrenci.objects.get(ogrenci_no=ogrenci_no)
+        ders = Ders.objects.get(kod=ders_kodu)
+        if ogrenci.ders_listesi.filter(secilen_ders=ders).exists():
+            self._eklendi(False)
+            return
+        self._eklendi(True)
+        yuva = ogrenci.ders_listesi.filter(listede=True, ders__kod=havuz_kodu, secilen_ders__isnull=True).first()
+        services.secmeli_ata(koord, yuva, ders, gerekce)
+
+    def _dipnot_senaryosu(self, koord, ogrenci_no, no, yil, tur, notu, aciklama):
+        ogrenci = Ogrenci.objects.get(ogrenci_no=ogrenci_no)
+        dipnot = ogrenci.protokol.dipnotlar.get(no=no)
+        if DipnotMuafiyeti.objects.filter(ogrenci=ogrenci, dipnot=dipnot).exists():
+            self._eklendi(False)
+            return
+        self._eklendi(True)
+        donem = services.donem_bul_veya_ekle(koord, yil, tur)
+        services.dipnot_muafiyeti_uygula(koord, ogrenci, dipnot, donem, notu, aciklama)

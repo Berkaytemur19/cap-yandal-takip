@@ -29,9 +29,9 @@ from . import kurallar
 
 from .models import (
     DONEMLI_BELGE_TURLERI, OGRENCI_BELGE_TURLERI, AkademikDonem, AnaDalGanoKaydi, Belge, BelgeDurumu,
-    BelgeIstegi, BelgeTuru, DenemeDurumu, Ders, DersDenemesi, DersTalebi, DersTuru, DonemTuru, HarfNotu,
-    IslemKaydi, KayitDurumu, KuralAyari, KuralUyarisi, Mesaj, NotGirisi, Ogrenci, OgrenciDers, OnayDurumu, OzelNot, Protokol,
-    ProtokolDersi, TalepDurumu,
+    BelgeIstegi, BelgeTuru, DenemeDurumu, DipnotMuafiyeti, Ders, DersDenemesi, DersTalebi, DersTuru, DonemTuru,
+    HarfNotu, IslemKaydi, KayitDurumu, KuralAyari, KuralUyarisi, Mesaj, NotGirisi, Ogrenci, OgrenciDers, OnayDurumu,
+    OzelNot, Protokol, ProtokolDersi, ProtokolDipnotu, TalepDurumu,
 )
 
 
@@ -87,26 +87,40 @@ def donem_bul_veya_ekle(kullanici, baslangic_yili, donem):
     return nesne
 
 
-DERS_ALANLARI = ['kod', 'ad', 'akts', 'tur', 'aktif']
+DERS_ALANLARI = ['kod', 'ad', 'akts', 'tur', 'havuz', 'aktif']
+
+
+def _havuz_tutarliligi(tur, havuz, ders=None):
+    """Seçmeli ders bir havuza bağlı olmalı; diğer türler havuza bağlanmaz."""
+    if tur == DersTuru.SECMELI:
+        if havuz is None or havuz.tur != DersTuru.SECMELI_HAVUZ:
+            raise IslemHatasi('Seçmeli dersin bağlı olduğu seçmeli havuzunu (yuvayı) seçin.')
+    elif havuz is not None:
+        raise IslemHatasi('Yalnızca "Seçmeli ders" türündeki ders bir havuza bağlanabilir.')
+    if ders is not None and ders.tur == DersTuru.SECMELI_HAVUZ and tur != DersTuru.SECMELI_HAVUZ \
+            and ders.havuz_dersleri.exists():
+        raise IslemHatasi('Bu havuza bağlı seçmeli dersler var; havuzun türü değiştirilemez.')
 
 
 @transaction.atomic
-def katalog_dersi_ekle(kullanici, kod, ad, akts, tur):
+def katalog_dersi_ekle(kullanici, kod, ad, akts, tur, havuz=None):
     _koordinator_olmali(kullanici)
     kod = kod.strip()
     if Ders.objects.filter(kod=kod).exists():
         raise IslemHatasi(f'{kod} kodlu ders katalogda zaten var.')
-    ders = Ders.objects.create(kod=kod, ad=ad.strip(), akts=akts, tur=tur)
+    _havuz_tutarliligi(tur, havuz)
+    ders = Ders.objects.create(kod=kod, ad=ad.strip(), akts=akts, tur=tur, havuz=havuz)
     islem_kaydet(kullanici, 'katalog_ders_ekle', ders, yeni=_deger(ders, DERS_ALANLARI))
     return ders
 
 
 @transaction.atomic
-def katalog_dersi_guncelle(kullanici, ders, ad, akts, tur):
-    """Ders kodu değiştirilemez (benzersiz anahtar). Ad, AKTS ve tür güncellenebilir."""
+def katalog_dersi_guncelle(kullanici, ders, ad, akts, tur, havuz=None):
+    """Ders kodu değiştirilemez (benzersiz anahtar). Ad, AKTS, tür ve havuz güncellenebilir."""
     _koordinator_olmali(kullanici)
+    _havuz_tutarliligi(tur, havuz, ders)
     eski = _deger(ders, DERS_ALANLARI)
-    ders.ad, ders.akts, ders.tur = ad.strip(), akts, tur
+    ders.ad, ders.akts, ders.tur, ders.havuz = ad.strip(), akts, tur, havuz
     ders.save()
     yeni = _deger(ders, DERS_ALANLARI)
     if eski != yeni:
@@ -143,6 +157,26 @@ def protokol_ekle(kullanici, ad, program_turu, ana_dal_bolumu, dersler):
               'dersler': [f'{d.kod} (yy {y})' for d, y in dersler]},
     )
     return protokol
+
+
+DIPNOT_ALANLARI = ['no', 'ana_dal_ders_kodu', 'ana_dal_ders_adi', 'muaf_ders', 'metin']
+
+
+@transaction.atomic
+def protokol_dipnotu_ekle(kullanici, protokol, no, ana_dal_ders_kodu, ana_dal_ders_adi, muaf_ders, metin):
+    """Protokol formunun altındaki numaralı özel şartı (dipnot muafiyetini) kaydeder."""
+    _koordinator_olmali(kullanici)
+    if protokol.dipnotlar.filter(no=no).exists():
+        raise IslemHatasi(f'Bu protokolde {no} numaralı dipnot zaten var.')
+    havuzlar = set(protokol.dersler.values_list('ders_id', flat=True))
+    if muaf_ders.pk not in havuzlar and muaf_ders.havuz_id not in havuzlar:
+        raise IslemHatasi(f'{muaf_ders.kod} bu protokolde (ya da protokoldeki bir seçmeli havuzunda) yok.')
+    dipnot = ProtokolDipnotu.objects.create(
+        protokol=protokol, no=no, ana_dal_ders_kodu=ana_dal_ders_kodu.strip(),
+        ana_dal_ders_adi=ana_dal_ders_adi.strip(), muaf_ders=muaf_ders, metin=metin.strip(),
+    )
+    islem_kaydet(kullanici, 'protokol_dipnotu_ekle', dipnot, yeni=_deger(dipnot, DIPNOT_ALANLARI))
+    return dipnot
 
 
 # ---------------------------------------------------------------------------
@@ -223,7 +257,8 @@ def listeye_ders_ekle(kullanici, ogrenci, ders, gerekce, yariyil=None):
     _gerekce_olmali(gerekce)
     if not ders.aktif:
         raise IslemHatasi('Pasif ders listeye eklenemez.')
-    if ders.tur != 'SECMELI_HAVUZ' and ogrenci.ders_listesi.filter(ders=ders, listede=True).exists():
+    if ders.tur != DersTuru.SECMELI_HAVUZ and ogrenci.ders_listesi.filter(
+            Q(ders=ders) | Q(secilen_ders=ders), listede=True).exists():
         raise IslemHatasi(f'{ders.kod} zaten öğrencinin ders listesinde.')
     kalem = OgrenciDers.objects.create(
         ogrenci=ogrenci, ders=ders, yariyil=yariyil, ekleme_gerekcesi=gerekce, ekleyen=kullanici,
@@ -253,6 +288,98 @@ def listeden_ders_cikar(kullanici, kalem, gerekce):
     )
     _kontrol_et(kalem.ogrenci)
     return kalem
+
+
+def _aktif_denemeler(kalem):
+    return kalem.denemeler.exclude(onay_durumu__in=[OnayDurumu.IPTAL, OnayDurumu.REDDEDILDI])
+
+
+@transaction.atomic
+def secmeli_ata(kullanici, kalem, ders, gerekce):
+    """Öğrencinin seçmeli yuvasına (ör. 5. Yarıyıl Teknik Seçmeli) havuzdaki gerçek bir dersi atar.
+
+    Yuvada geçerli bir deneme (planlandı, alındı, notlu vb.) varken ders değiştirilemez: önce deneme
+    gerekçeyle iptal edilmeli. Böylece geçilmiş derse dokunulmaz ve her değişiklik iz bırakır.
+    """
+    _koordinator_olmali(kullanici)
+    _gerekce_olmali(gerekce)
+    if not kalem.yuva_mu:
+        raise IslemHatasi('Bu ders bir seçmeli yuvası değil.')
+    if not kalem.listede:
+        raise IslemHatasi('Listeden çıkarılmış yuvaya ders atanamaz.')
+    if ders.tur != DersTuru.SECMELI or ders.havuz_id != kalem.ders_id:
+        raise IslemHatasi(f'{ders.kod} bu yuvanın havuzunda ({kalem.ders.ad}) değil.')
+    if not ders.aktif:
+        raise IslemHatasi('Katalogda pasif olan ders atanamaz.')
+    if kalem.secilen_ders_id == ders.pk:
+        raise IslemHatasi('Bu ders zaten bu yuvaya atanmış.')
+    if _aktif_denemeler(kalem).exists():
+        raise IslemHatasi('Yuvada geçerli bir ders kaydı var; dersi değiştirmek için önce o kaydı gerekçeyle '
+                          'iptal edin.')
+    if kalem.ogrenci.ders_listesi.filter(Q(ders=ders) | Q(secilen_ders=ders), listede=True).exists():
+        raise IslemHatasi(f'{ders.kod} öğrencinin listesinde zaten var.')
+    eski = {'secilen_ders': kalem.secilen_ders.kod if kalem.secilen_ders_id else None}
+    kalem.secilen_ders = ders
+    kalem.secim_gerekcesi = gerekce.strip()
+    kalem.save()
+    islem_kaydet(kullanici, 'secmeli_ata', kalem, eski=eski, yeni={'secilen_ders': ders.kod}, aciklama=gerekce)
+    return kalem
+
+
+def dipnot_hedef_kalemi(ogrenci, dipnot):
+    """Dipnotun muaf saydığı dersin öğrencideki yeri: (kalem, yuvaya_atanacak_mi).
+
+    Ders listede (ya da bir yuvaya atanmış) ise o kalem; değilse ve ders bir seçmeli ise havuzundaki ilk boş yuva.
+    """
+    ders = dipnot.muaf_ders
+    listede = ogrenci.ders_listesi.filter(listede=True).select_related('ders')
+    kalem = listede.filter(Q(ders=ders) | Q(secilen_ders=ders)).first()
+    if kalem:
+        return kalem, False
+    if ders.havuz_id:
+        for yuva in listede.filter(ders_id=ders.havuz_id, secilen_ders__isnull=True).order_by('pk'):
+            if not _aktif_denemeler(yuva).exists():
+                return yuva, True
+    return None, False
+
+
+@transaction.atomic
+def dipnot_muafiyeti_uygula(kullanici, ogrenci, dipnot, ana_dal_donemi, ana_dal_notu, aciklama, belge=None):
+    """Protokol dipnotundaki özel şartı sağlayan öğrenciyi ilgili dersten muaf sayar.
+
+    Sistem şartı kendisi doğrulamaz (ana dal notları sistemde yok): koordinatör ana dal dersinin dönemini ve
+    notunu, dayanağını (ör. öğrencinin yüklediği muafiyet formu) yazar. Sonuç onaylı bir 'Muaf' denemesidir.
+    """
+    _koordinator_olmali(kullanici)
+    _gerekce_olmali(aciklama)
+    if dipnot.protokol_id != ogrenci.protokol_id:
+        raise IslemHatasi('Bu dipnot öğrencinin protokolüne ait değil.')
+    if ana_dal_notu not in HarfNotu.values:
+        raise IslemHatasi('Ana dal ders notunu seçin.')
+    if belge is not None and belge.ogrenci_id != ogrenci.pk:
+        raise PermissionDenied
+    if DipnotMuafiyeti.objects.filter(ogrenci=ogrenci, dipnot=dipnot, deneme__onay_durumu=OnayDurumu.ONAYLANDI).exists():
+        raise IslemHatasi(f'Dipnot {dipnot.no} bu öğrenciye zaten uygulanmış.')
+    kalem, yuvaya = dipnot_hedef_kalemi(ogrenci, dipnot)
+    if kalem is None:
+        raise IslemHatasi(f'{dipnot.muaf_ders.kod} için öğrencinin listesinde uygun ders veya boş seçmeli yuvası yok.')
+    if kalem.tamamlandi:
+        raise IslemHatasi(f'{dipnot.muaf_ders.kod} zaten geçilmiş veya muaf; dipnot uygulanmasına gerek yok.')
+    if yuvaya:
+        secmeli_ata(kullanici, kalem, dipnot.muaf_ders, f'Dipnot {dipnot.no} muafiyeti: {aciklama}')
+    deneme = deneme_ekle(kullanici, kalem, ana_dal_donemi, DenemeDurumu.MUAF)
+    muafiyet = DipnotMuafiyeti.objects.create(
+        ogrenci=ogrenci, dipnot=dipnot, deneme=deneme, ana_dal_donemi=ana_dal_donemi,
+        ana_dal_notu=ana_dal_notu, belge=belge, aciklama=aciklama.strip(), uygulayan=kullanici,
+    )
+    islem_kaydet(
+        kullanici, 'dipnot_muafiyeti', muafiyet,
+        yeni={'dipnot': dipnot.no, 'ana_dal_dersi': f'{dipnot.ana_dal_ders_kodu} {dipnot.ana_dal_ders_adi}',
+              'ana_dal_donemi': str(ana_dal_donemi), 'ana_dal_notu': ana_dal_notu,
+              'muaf_ders': dipnot.muaf_ders.kod, 'belge': str(belge.pk) if belge else None},
+        aciklama=aciklama,
+    )
+    return muafiyet
 
 
 # ---------------------------------------------------------------------------
@@ -287,6 +414,8 @@ def deneme_ekle(kullanici, kalem, donem, durum, harf_notu='', geriye_donuk=False
     _deneme_tutarliligi(durum, harf_notu)
     if not kalem.listede:
         raise IslemHatasi('Listeden çıkarılmış derse deneme eklenemez.')
+    if kalem.bos_yuva:
+        raise IslemHatasi(f'{kalem.ders.ad}: önce bu yuvaya havuzdan bir seçmeli ders atanmalı.')
     if kalem.tamamlandi:
         raise IslemHatasi('Bu ders zaten geçilmiş veya muaf.')
     if kalem.denemeler.filter(donem=donem).exclude(
@@ -492,9 +621,17 @@ def talep_kabul(kullanici, talep, ders, yanit=''):
     _talep_bekliyor_olmali(talep)
     if ders is None:
         raise IslemHatasi('Listeye eklenecek dersi katalogdan seçin.')
-    kalem = listeye_ders_ekle(
-        kullanici, talep.ogrenci, ders, gerekce=f'Öğrenci talebi #{talep.pk}: {talep.aciklama}',
-    )
+    gerekce = f'Öğrenci talebi #{talep.pk}: {talep.aciklama}'
+    # Seçmeli ders isteniyorsa ve öğrencinin o havuzda boş yuvası varsa ders yuvaya yerleşir.
+    yuva = None
+    if ders.tur == DersTuru.SECMELI:
+        yuva = next((k for k in talep.ogrenci.ders_listesi.filter(
+            listede=True, ders_id=ders.havuz_id, secilen_ders__isnull=True).order_by('pk')
+            if not _aktif_denemeler(k).exists()), None)
+    if yuva is not None:
+        kalem = secmeli_ata(kullanici, yuva, ders, gerekce)
+    else:
+        kalem = listeye_ders_ekle(kullanici, talep.ogrenci, ders, gerekce=gerekce)
     eski = _deger(talep, ['durum'])
     talep.durum = TalepDurumu.KABUL
     talep.yanit = (yanit or '').strip()

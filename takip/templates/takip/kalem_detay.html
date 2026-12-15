@@ -1,9 +1,24 @@
 {% extends 'base.html' %}
 {% load takip_etiketleri %}
-{% block baslik %}{{ kalem.ders.kod }} · {{ ogrenci.ogrenci_no }}{% endblock %}
+{% block baslik %}{{ kalem.gorunen_ders.kod }} · {{ ogrenci.ogrenci_no }}{% endblock %}
 {% block icerik %}
 <a href="{% url 'ogrenci_detay' ogrenci.pk %}" class="small">&larr; {{ ogrenci.ad_soyad }} ({{ ogrenci.ogrenci_no }})</a>
-<h1 class="h3 mt-2">{{ kalem.ders.kod }} {{ kalem.ders.ad }} <small class="text-muted">{{ kalem.ders.akts }} AKTS</small></h1>
+<h1 class="h3 mt-2">{{ kalem.gorunen_ders.kod }} {{ kalem.gorunen_ders.ad }} <small class="text-muted">{{ kalem.gorunen_ders.akts }} AKTS</small></h1>
+{% if kalem.yuva_mu %}
+<div class="card mb-3 border-info"><div class="card-body">
+  <h2 class="h6">Seçmeli yuvası: {{ kalem.ders.ad }}</h2>
+  <p class="small mb-2">
+    {% if kalem.secilen_ders %}Atanan ders: <strong>{{ kalem.secilen_ders }}</strong> — {{ kalem.secim_gerekcesi }}
+    {% else %}Bu yuvaya henüz ders atanmadı. Ders atanmadan kayıt girilemez ve öğrenci bu yuvayı seçemez.{% endif %}
+  </p>
+  {% if kalem.listede %}
+  <p class="small text-muted mb-2">Havuzdaki aktif seçmeli derslerden biri atanır. Yuvada geçerli kayıt varken ders değiştirilemez
+    (önce kayıt gerekçeyle iptal edilir); her atama işlem geçmişine yazılır.</p>
+  {% url 'secmeli_ata' kalem.pk as secmeli_url %}
+  {% include 'takip/_satir_formu.html' with form=secmeli_form action=secmeli_url dugme='Dersi ata' %}
+  {% endif %}
+</div></div>
+{% endif %}
 <p class="small text-muted">
   Önerilen yarıyıl: {{ kalem.yariyil|default:"—" }} · Listeye ekleme gerekçesi: {{ kalem.ekleme_gerekcesi|default:"—" }}
   {% if not kalem.listede %}<br><span class="badge bg-dark">Listeden çıkarıldı</span> {{ kalem.cikarma_gerekcesi }} ({{ kalem.cikarilma_tarihi|date:"d.m.Y" }}){% endif %}
