@@ -5,6 +5,7 @@ kullanıcı bunları hiçbir ekranda ham haliyle görmemelidir. Bu modül kodlar
 """
 
 from django.apps import apps
+from django.core.exceptions import FieldDoesNotExist
 from django.db import models as dj_models
 
 from . import models as takip_modelleri
@@ -109,9 +110,11 @@ def alan_adi(model_ad, alan):
     model = _model(model_ad)
     if model is not None:
         try:
-            return str(model._meta.get_field(alan).verbose_name)
-        except Exception:  # alan modelde yoksa ek anahtardır
-            pass
+            ad = getattr(model._meta.get_field(alan), 'verbose_name', None)  # ters ilişkilerin adı yoktur
+        except FieldDoesNotExist:  # alan modelde yoksa servisin eklediği ek anahtardır
+            ad = None
+        if ad:
+            return str(ad)
     return EK_ALAN_ADLARI.get(alan, alan.replace('_', ' '))
 
 

@@ -98,7 +98,8 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        # Docker'da ve sızma testinde veritabanı başka bir klasörde tutulabilir.
+        'NAME': os.environ.get('DJANGO_DB_YOLU', BASE_DIR / 'db.sqlite3'),
     }
 }
 
@@ -148,7 +149,7 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 
 # Yüklenen belgeler web kökü dışında tutulur.
 # MEDIA_URL bilerek tanımlanmıyor: dosyalar yalnızca yetki kontrollü view (belge_dosyasi) ile sunulur.
-KORUMALI_DOSYA_KOKU = BASE_DIR / 'korumali_dosyalar'
+KORUMALI_DOSYA_KOKU = Path(os.environ.get('DJANGO_DOSYA_KOKU', BASE_DIR / 'korumali_dosyalar'))
 
 # Belge yükleme sınırları. Tür, dosya uzantısına değil içeriğine bakılarak (python-magic) belirlenir.
 BELGE_AZAMI_BOYUT = 5 * 1024 * 1024  # 5 MB

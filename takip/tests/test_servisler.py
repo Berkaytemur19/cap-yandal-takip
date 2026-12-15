@@ -59,6 +59,18 @@ class SilmeYasagiTest(TestVerisi, TestCase):
         with self.assertRaises(SilmeYasak):
             kayit.delete()
 
+    def test_islem_kaydi_veritabani_duzeyinde_de_korunur(self):
+        # Uygulama kodu atlanıp doğrudan SQL yazılsa bile veritabanı tetikleyicisi reddeder.
+        from django.db import DatabaseError, connection, transaction
+        kayit = IslemKaydi.objects.first()
+        for sql in ("UPDATE takip_islemkaydi SET aciklama = 'x' WHERE id = %s",
+                    "DELETE FROM takip_islemkaydi WHERE id = %s"):
+            with self.subTest(sql), self.assertRaisesMessage(DatabaseError, 'değiştirilemez'):
+                with transaction.atomic(), connection.cursor() as imlec:
+                    imlec.execute(sql, [kayit.pk])
+        kayit.refresh_from_db()
+        self.assertNotEqual(kayit.aciklama, 'x')
+
 
 class DenemeOnayKilidiTest(TestVerisi, TestCase):
     def setUp(self):
