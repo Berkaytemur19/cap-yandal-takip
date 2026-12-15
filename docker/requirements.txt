@@ -1,0 +1,6 @@
+# Docker imajına özel ek paketler (uygulamanın paketleri ana requirements.txt'te).
+-r ../requirements.txt
+# Üretim web sunucusu (runserver yalnızca geliştirme içindir).
+gunicorn>=23.0,<24.0
+# Statik dosyaları (CSS) uygulamanın kendisi sunar.
+whitenoise>=6.7,<7.0

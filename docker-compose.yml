@@ -1,0 +1,20 @@
+# Docker ile tek komutla çalıştırma:  docker compose up --build
+# Sonra tarayıcıda: http://localhost:8000/giris/
+services:
+  uygulama:
+    build: .
+    image: cap-yandal-takip
+    ports:
+      - "127.0.0.1:8000:8000"   # yalnızca bu bilgisayardan erişilir
+    environment:
+      DEMO_VERISI: "1"           # sentetik demo verisi ve demo hesapları (şifre Demo.2026)
+      DJANGO_HTTPS_CEREZ: "0"    # http://localhost için; HTTPS arkasında yayınlanacaksa bu satırı silin
+      DJANGO_KORUNAN_HESAPLAR: "koordinator,baskan,24330101,25330102,25330201,26330202"
+      # DJANGO_SECRET_KEY verilmezse ilk açılışta üretilir ve /veri içinde saklanır.
+      # Gerçek bir alan adında yayınlarken: DJANGO_ALLOWED_HOSTS: "ornek.edu.tr"
+    volumes:
+      - veri:/veri
+    restart: unless-stopped
+
+volumes:
+  veri:

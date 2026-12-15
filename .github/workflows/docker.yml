@@ -1,0 +1,54 @@
+# Temiz ortam testi: her gönderimde GitHub'ın sıfırdan açtığı bir Linux makinesinde
+#   1) Docker imajı oluşturulur,
+#   2) imajın içinde tüm otomatik testler çalışır,
+#   3) uygulama konteynerde başlatılır, sayfalar ve demo hesaplarıyla giriş denenir,
+#   4) yerel sızma testi betiği konteynere karşı çalıştırılır.
+name: Docker temiz ortam testi
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: İmajı oluştur
+        run: docker build -t cap-yandal-takip .
+
+      - name: İmajın içinde otomatik testler
+        run: docker run --rm -e DJANGO_DEBUG=1 cap-yandal-takip python manage.py test
+
+      - name: Uygulamayı başlat (canlı ayarlarla, demo verisiyle)
+        run: |
+          docker run -d --name uygulama -p 127.0.0.1:8000:8000 \
+            -e DEMO_VERISI=1 \
+            -e DJANGO_KORUNAN_HESAPLAR=koordinator,baskan,24330101,25330102,25330201,26330202 \
+            cap-yandal-takip
+          for i in $(seq 1 30); do
+            if curl -fs -o /dev/null http://127.0.0.1:8000/giris/; then echo "Uygulama açıldı"; exit 0; fi
+            sleep 2
+          done
+          docker logs uygulama; exit 1
+
+      - name: Duman testi (sayfalar, CSS, giriş)
+        run: |
+          set -e
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/giris/)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/static/css/selcuk.css)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/olmayan-sayfa/)" = 404
+          curl -s http://127.0.0.1:8000/olmayan-sayfa/ | grep -q "bulunamadı"
+          echo "Duman testi geçti"
+
+      - name: Sızma testi (konteynere karşı)
+        run: python3 guvenlik/sizma_testi.py http://127.0.0.1:8000
+
+      - name: Sağlık durumu
+        if: always()
+        run: |
+          docker inspect --format '{{.State.Health.Status}}' uygulama || true
+          docker logs --tail 50 uygulama || true

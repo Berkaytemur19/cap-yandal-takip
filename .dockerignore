@@ -1,0 +1,13 @@
+# İmaja girmeyecekler: yerel veri, gizli ayarlar, sanal ortam, geçici dosyalar.
+.git/
+.github/
+.venv/
+**/__pycache__/
+*.pyc
+db.sqlite3
+korumali_dosyalar/
+staticfiles/
+.env
+.vscode/
+.idea/
+.claude/

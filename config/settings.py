@@ -39,11 +39,15 @@ KORUNAN_HESAPLAR = {
     h.strip() for h in os.environ.get('DJANGO_KORUNAN_HESAPLAR', '').split(',') if h.strip()
 }
 
+# Yalnızca bilgisayarın kendisinde http://localhost üzerinden çalışan Docker kurulumu için 0 yapılır;
+# aksi hâlde tarayıcı 'Secure' çerezleri http'de göndermez ve giriş yapılamaz. Canlıda (HTTPS) hep 1.
+HTTPS_CEREZ = os.environ.get('DJANGO_HTTPS_CEREZ', '1') == '1'
+
 if not DEBUG:
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
+    SESSION_COOKIE_SECURE = HTTPS_CEREZ
+    CSRF_COOKIE_SECURE = HTTPS_CEREZ
     SECURE_SSL_REDIRECT = PROXY_ARKASINDA  # http:// istekleri https://'e yönlendirilir
-    SECURE_HSTS_SECONDS = 3600
+    SECURE_HSTS_SECONDS = 3600 if HTTPS_CEREZ else 0
     SECURE_CONTENT_TYPE_NOSNIFF = True
     SECURE_REFERRER_POLICY = 'same-origin'
 
@@ -73,6 +77,11 @@ MIDDLEWARE = [
     # axes en sonda olmalı: başarısız giriş denemelerini sayar ve kilitler.
     'axes.middleware.AxesMiddleware',
 ]
+
+# Docker imajında statik dosyaları (CSS) önde bir web sunucusu olmadan uygulamanın kendisi sunar.
+# PythonAnywhere'de bu işi sunucunun 'Static files' ayarı yapar; orada kapalıdır.
+if os.environ.get('DJANGO_STATIK_SUN', '0') == '1':
+    MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
 
 ROOT_URLCONF = 'config.urls'
 

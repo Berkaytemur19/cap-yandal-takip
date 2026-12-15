@@ -1,0 +1,3 @@
+# Konteynerde çalışan betikler Windows'ta da LF satır sonuyla kalmalı (CRLF olursa Linux çalıştıramaz).
+*.sh text eol=lf
+Dockerfile text eol=lf
