@@ -123,6 +123,6 @@ class KuralAyariTest(TestVerisi, TestCase):
     def test_surumlenir_eski_kalir(self):
         k = self.koordinator
         services.kural_ayari_belirle(k, 'cap.mezuniyet_gano', 'CAP', '2.72', 'Mezuniyet GANO', '8c')
-        services.kural_ayari_belirle(k, 'cap.mezuniyet_gano', 'CAP', '2.80', 'Mezuniyet GANO', '8c')
+        services.kural_ayari_belirle(k, 'cap.mezuniyet_gano', 'CAP', '2.80', 'Mezuniyet GANO', '8c', 'Test: Senato kararı')
         self.assertEqual(KuralAyari.objects.filter(anahtar='cap.mezuniyet_gano').count(), 2)
         self.assertEqual(str(KuralAyari.guncel('cap.mezuniyet_gano').deger), '2.80')

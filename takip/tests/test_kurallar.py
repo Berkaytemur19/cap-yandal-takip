@@ -73,7 +73,7 @@ class CapGanoTest(KuralTestVerisi, TestCase):
     def test_kural_degisince_eski_kontrol_yeniden_yazilmaz(self):
         self.gano(self.ogrenci_a, self.donem, '2.60')
         eski = self.kontrol(self.ogrenci_a)['cap.gano']
-        services.kural_ayari_belirle(self.koordinator, 'cap.gano_kayit_silme', ProgramTuru.CAP, '2.50', 'x', '9e')
+        services.kural_ayari_belirle(self.koordinator, 'cap.gano_kayit_silme', ProgramTuru.CAP, '2.50', 'x', '9e', 'Test: Senato kararı')
         eski.refresh_from_db()
         self.assertFalse(eski.acik)
         self.assertEqual(eski.kurallar['cap.gano_kayit_silme'], {'deger': '2.72', 'surum': 1, 'madde': '9e'})

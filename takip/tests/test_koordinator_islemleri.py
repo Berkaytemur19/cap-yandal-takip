@@ -159,20 +159,49 @@ class KuralAyarlariTest(TestVerisi, TestCase):
         services.kural_ayari_belirle(cls.koordinator, 'cap.mezuniyet_gano', ProgramTuru.CAP, '2.72',
                                      'Mezuniyet için ana dal GANO', '8c')
 
+    def _gonder(self, deger, madde='8c', dayanak='Senato 20.05.2026 / 2026-20'):
+        return self.client.post(reverse('kural_guncelle', args=['cap.mezuniyet_gano']), {
+            'cap.mezuniyet_gano-deger': deger, 'cap.mezuniyet_gano-madde': madde,
+            'cap.mezuniyet_gano-dayanak': dayanak}, follow=True)
+
     def test_yeni_deger_yeni_surum_olarak_eklenir_eskisi_kalir(self):
         self.client.force_login(self.koordinator)
-        cevap = self.client.post(reverse('kural_guncelle', args=['cap.mezuniyet_gano']),
-                                 {'cap.mezuniyet_gano-deger': '2.80'}, follow=True)
+        cevap = self._gonder('2.80')
         self.assertContains(cevap, 'sürüm 2')
         surumler = list(KuralAyari.objects.filter(anahtar='cap.mezuniyet_gano').order_by('surum')
-                        .values_list('surum', 'deger'))
-        self.assertEqual([(s, str(d)) for s, d in surumler], [(1, '2.72'), (2, '2.80')])
+                        .values_list('surum', 'deger', 'madde', 'dayanak'))
+        self.assertEqual([(s, str(d), m, y) for s, d, m, y in surumler],
+                         [(1, '2.72', '8c', ''), (2, '2.80', '8c', 'Senato 20.05.2026 / 2026-20')])
         self.assertContains(cevap, 'Eski sürümler (1)')
+        self.assertContains(cevap, 'Senato 20.05.2026 / 2026-20')
+        kayit = IslemKaydi.objects.get(islem='kural_ayari', yeni_deger__surum='2')
+        self.assertEqual(kayit.eski_deger['deger'], '2.72')
+        self.assertEqual(kayit.aciklama, 'Senato 20.05.2026 / 2026-20')
 
-    def test_ayni_deger_yeni_surum_olusturmaz(self):
+    def test_dayanaksiz_degisiklik_kaydedilmez(self):
         self.client.force_login(self.koordinator)
-        self.client.post(reverse('kural_guncelle', args=['cap.mezuniyet_gano']), {'cap.mezuniyet_gano-deger': '2.72'})
+        cevap = self._gonder('2.80', dayanak='')
         self.assertEqual(KuralAyari.objects.filter(anahtar='cap.mezuniyet_gano').count(), 1)
+        with self.assertRaises(services.IslemHatasi):
+            services.kural_ayari_belirle(self.koordinator, 'cap.mezuniyet_gano', ProgramTuru.CAP, '2.80', 'x', '8c')
+
+    def test_madde_degisikligi_yeni_surumdur(self):
+        self.client.force_login(self.koordinator)
+        self._gonder('2.72', madde='9c')
+        guncel = KuralAyari.guncel('cap.mezuniyet_gano')
+        self.assertEqual((guncel.surum, guncel.madde), (2, '9c'))
+
+    def test_ayni_deger_ve_madde_yeni_surum_olusturmaz(self):
+        self.client.force_login(self.koordinator)
+        self._gonder('2.72')
+        self.assertEqual(KuralAyari.objects.filter(anahtar='cap.mezuniyet_gano').count(), 1)
+
+    def test_teknik_anahtar_ekranda_gorunmez(self):
+        self.client.force_login(self.koordinator)
+        cevap = self.client.get(reverse('kural_ayarlari'))
+        self.assertContains(cevap, 'Mezuniyet için ana dal GANO')
+        self.assertNotContains(cevap, '>cap.mezuniyet_gano<')
+        self.assertNotContains(cevap, '<code>')
 
     def test_olmayan_kural_404(self):
         self.client.force_login(self.koordinator)
@@ -204,7 +233,8 @@ class KoordinatorIslemleriYetkiTest(TestVerisi, TestCase):
               on + 'gerekce': 'x'}),
             (reverse('deneme_iptal', args=[deneme.pk]), {'gerekce': 'x'}),
             (reverse('listeden_cikar', args=[kalem.pk]), {'gerekce': 'x'}),
-            (reverse('kural_guncelle', args=['cap.toplam_akts']), {'cap.toplam_akts-deger': '1'}),
+            (reverse('kural_guncelle', args=['cap.toplam_akts']),
+             {'cap.toplam_akts-deger': '1', 'cap.toplam_akts-madde': '7-2', 'cap.toplam_akts-dayanak': 'x'}),
         ]
         islem_sayisi = IslemKaydi.objects.count()
         for kullanici in (self.baskan, self.ogrenci_a.kullanici):

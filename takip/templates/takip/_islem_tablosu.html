@@ -1,3 +1,4 @@
+{% load takip_etiketleri %}
 <div class="table-responsive">
 <table class="table table-sm table-striped bg-white align-middle small">
   <thead><tr><th>Zaman</th><th>Kim</th><th>İşlem</th><th>Kayıt</th><th>Eski değer</th><th>Yeni değer</th><th>Açıklama</th></tr></thead>
@@ -5,11 +6,11 @@
   {% for k in kayitlar %}
     <tr>
       <td class="text-nowrap">{{ k.zaman|date:"d.m.Y H:i" }}</td>
-      <td>{{ k.kullanici.username|default:"sistem" }}</td>
-      <td><code>{{ k.islem }}</code></td>
-      <td>{{ k.model_adi }} · {{ k.nesne_metni }}</td>
-      <td>{% if k.eski_deger %}{% for a, d in k.eski_deger.items %}{{ a }}={{ d }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}—{% endif %}</td>
-      <td>{% if k.yeni_deger %}{% for a, d in k.yeni_deger.items %}{{ a }}={{ d }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}—{% endif %}</td>
+      <td>{{ k.kullanici.get_full_name|default:k.kullanici.username|default:"Sistem" }}</td>
+      <td class="fw-semibold">{{ k.islem|islem_adi }}</td>
+      <td><span class="text-muted">{{ k.model_adi|model_adi }}:</span> {{ k.nesne_metni }}</td>
+      <td>{% for ad, d in k|eski_degerler %}<div><span class="text-muted">{{ ad|capfirst }}:</span> {{ d }}</div>{% empty %}—{% endfor %}</td>
+      <td>{% for ad, d in k|yeni_degerler %}<div><span class="text-muted">{{ ad|capfirst }}:</span> {{ d }}</div>{% empty %}—{% endfor %}</td>
       <td>{{ k.aciklama|default:"" }}</td>
     </tr>
   {% empty %}

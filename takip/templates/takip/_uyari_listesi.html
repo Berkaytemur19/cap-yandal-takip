@@ -13,7 +13,7 @@
       <span class="small text-muted">{{ u.madde }} · {{ u.olusturulma|date:"d.m.Y" }}</span>
       <div>{{ u.mesaj }}</div>
       <div class="small text-muted">Kullanılan kural:
-        {% for anahtar, k in u.kurallar.items %}{% if anahtar|slice:":11" != "not.katsayi" %}<code>{{ anahtar }}</code> = {{ k.deger }} (s{{ k.surum }}){% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}
+        {% for anahtar, k in u.kurallar.items %}{% if anahtar|slice:":11" != "not.katsayi" %}{{ anahtar|kural_adi }} = {{ k.deger }} (sürüm {{ k.surum }}){% if not forloop.last %}; {% endif %}{% endif %}{% endfor %}
       </div>
     </div>
   {% empty %}

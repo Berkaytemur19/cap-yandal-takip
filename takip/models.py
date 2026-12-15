@@ -739,6 +739,10 @@ class KuralAyari(SilinmezModel):
     deger = models.DecimalField('değer', max_digits=8, decimal_places=2)
     aciklama = models.CharField('açıklama', max_length=300)
     madde = models.CharField(max_length=20, help_text='Yönerge maddesi, örn: 8c')
+    dayanak = models.CharField(
+        'değişikliğin dayanağı', max_length=300, blank=True,
+        help_text='Yeni sürümün kaynağı, örn: Senato 20.05.2026 / 2026-20 ile yönerge değişikliği',
+    )
     surum = models.PositiveIntegerField('sürüm')
     olusturan = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
 

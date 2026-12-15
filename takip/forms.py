@@ -238,6 +238,9 @@ class DipnotMuafiyetiForm(BootstrapMixin, DonemAlanlariMixin):
 
 class KuralAyariForm(BootstrapMixin, forms.Form):
     deger = forms.DecimalField(label='Yeni değer', max_digits=8, decimal_places=2)
+    madde = forms.CharField(label='Yönerge maddesi', max_length=20)
+    dayanak = forms.CharField(label='Dayanak', max_length=300,
+                              help_text='Örn: Senato 20.05.2026 / 2026-20 yönerge değişikliği')
 
 
 class KoordinatorBelgeForm(BelgeYukleForm):

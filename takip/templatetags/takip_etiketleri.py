@@ -38,3 +38,35 @@ def tr_buyuk(metin):
     Kullanım: {{ ders.ad|tr_buyuk }} → "BİLGİSAYAR MÜHENDİSLİĞİNE GİRİŞ"
     """
     return str(metin).replace('i', 'İ').replace('ı', 'I').upper()
+
+
+# --- Kodların Türkçe gösterimi (bkz. takip/gorunum.py) ---
+
+@register.filter
+def islem_adi(kod):
+    from takip.gorunum import islem_adi as cevir
+    return cevir(kod)
+
+
+@register.filter
+def model_adi(ad):
+    from takip.gorunum import model_adi as cevir
+    return cevir(ad)
+
+
+@register.filter
+def eski_degerler(kayit):
+    from takip.gorunum import degerler
+    return degerler(kayit.model_adi, kayit.eski_deger)
+
+
+@register.filter
+def yeni_degerler(kayit):
+    from takip.gorunum import degerler
+    return degerler(kayit.model_adi, kayit.yeni_deger)
+
+
+@register.filter
+def kural_adi(anahtar):
+    from takip.gorunum import kural_adi as cevir
+    return cevir(anahtar)

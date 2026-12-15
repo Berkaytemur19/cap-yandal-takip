@@ -1028,21 +1028,32 @@ def not_reddet(kullanici, giris, gerekce):
 # ---------------------------------------------------------------------------
 
 @transaction.atomic
-def kural_ayari_belirle(kullanici, anahtar, program_turu, deger, aciklama, madde):
-    """Yeni sürüm ekler; eski sürümler olduğu gibi kalır. Değer aynıysa bir şey yapmaz."""
+def kural_ayari_belirle(kullanici, anahtar, program_turu, deger, aciklama, madde, dayanak=''):
+    """Yeni sürüm ekler; eski sürümler olduğu gibi kalır. Değer ve madde aynıysa bir şey yapmaz.
+
+    Var olan bir kuralı değiştirirken dayanak (ör. Senato kararı) zorunludur; her sürüm kendi yönerge
+    maddesi ve dayanağıyla saklanır.
+    """
     _koordinator_olmali(kullanici)
     deger = Decimal(str(deger))
+    madde = (madde or '').strip()
+    dayanak = (dayanak or '').strip()
+    if not madde:
+        raise IslemHatasi('Kuralın yönerge maddesi yazılmalıdır.')
     guncel = KuralAyari.guncel(anahtar)
-    if guncel and guncel.deger == deger:
+    if guncel and guncel.deger == deger and guncel.madde == madde:
         return guncel
+    if guncel and not dayanak:
+        raise IslemHatasi('Değişikliğin dayanağını yazın (ör. Senato kararının tarihi ve sayısı).')
     ayar = KuralAyari.objects.create(
         anahtar=anahtar, program_turu=program_turu, deger=deger, aciklama=aciklama,
-        madde=madde, surum=(guncel.surum + 1) if guncel else 1, olusturan=kullanici,
+        madde=madde, dayanak=dayanak, surum=(guncel.surum + 1) if guncel else 1, olusturan=kullanici,
     )
     islem_kaydet(
         kullanici, 'kural_ayari', ayar,
-        eski={'deger': str(guncel.deger), 'surum': str(guncel.surum)} if guncel else None,
-        yeni={'deger': str(ayar.deger), 'surum': str(ayar.surum)},
+        eski={'deger': str(guncel.deger), 'madde': guncel.madde, 'surum': str(guncel.surum)} if guncel else None,
+        yeni={'deger': str(ayar.deger), 'madde': ayar.madde, 'surum': str(ayar.surum)},
+        aciklama=dayanak,
     )
     # Yeni değerle yeni kontrol yapılır; eski değerle açılmış uyarılar yeniden yazılmaz, kapatılır.
     for ogrenci in Ogrenci.objects.filter(kayit_durumu=KayitDurumu.AKTIF):

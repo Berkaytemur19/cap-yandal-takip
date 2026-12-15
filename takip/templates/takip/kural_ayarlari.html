@@ -3,44 +3,55 @@
 {% block icerik %}
 <h1 class="h3">Kural ayarları</h1>
 <p class="text-muted small">Yönergedeki sayısal eşikler koda gömülü değildir, buradan gelir. Değer değiştirildiğinde eski satır güncellenmez,
-  <strong>yeni sürüm</strong> eklenir; eski sürümler ve geçmişte yapılmış kontroller olduğu gibi kalır.</p>
+  <strong>yeni sürüm</strong> eklenir: her sürüm kendi yönerge maddesi ve dayanağıyla saklanır. Geçmişte yapılmış kontroller,
+  yapıldıkları andaki değerle kalır; yeni değerle yalnızca yeni kontrol yapılır.</p>
 {% if user.bolum_baskani_mi %}<div class="alert alert-info py-2 small">Salt okunur görünüm.</div>{% endif %}
 
+{% regroup kurallar by guncel.get_program_turu_display as programlar %}
+{% for program in programlar %}
+<h2 class="h5 mt-4">{{ program.grouper }}</h2>
 <div class="table-responsive">
 <table class="table bg-white align-middle">
-  <thead><tr><th>Program</th><th>Kural</th><th>Madde</th><th class="text-end">Güncel değer</th><th>Sürüm</th>{% if user.koordinator_mu %}<th>Yeni değer</th>{% endif %}</tr></thead>
+  <thead><tr><th>Kural</th><th>Yönerge maddesi</th><th class="text-end">Güncel değer</th><th>Sürüm ve dayanak</th></tr></thead>
   <tbody>
-  {% for k in kurallar %}
+  {% for k in program.list %}
     {% with g=k.guncel %}
     <tr>
-      <td>{{ g.get_program_turu_display }}</td>
-      <td>{{ g.aciklama }}<div class="small text-muted"><code>{{ g.anahtar }}</code></div>
+      <td>{{ g.aciklama }}
         {% if k.eskiler %}
         <details class="small mt-1"><summary>Eski sürümler ({{ k.eskiler|length }})</summary>
           <ul class="mb-0">
-          {% for e in k.eskiler %}<li>s{{ e.surum }}: {{ e.deger }} — {{ e.olusturan.username }}, {{ e.olusturulma|date:"d.m.Y H:i" }}</li>{% endfor %}
+          {% for e in k.eskiler %}<li>Sürüm {{ e.surum }}: <strong>{{ e.deger }}</strong> · Md {{ e.madde }} · {{ e.dayanak|default:"İlk kurulum (yönerge değeri)" }}
+            — {{ e.olusturan.get_full_name|default:e.olusturan.username }}, {{ e.olusturulma|date:"d.m.Y H:i" }}</li>{% endfor %}
           </ul>
         </details>
         {% endif %}
+        {% if user.koordinator_mu %}
+        <details class="mt-1"><summary class="small text-primary">Yeni sürüm gir</summary>
+          <form method="post" action="{% url 'kural_guncelle' g.anahtar %}" class="row g-2 mt-1">
+            {% csrf_token %}
+            <div class="col-sm-3"><label class="form-label small mb-0" for="{{ k.form.deger.id_for_label }}">Yeni değer</label>
+              <input type="number" step="0.01" name="{{ k.form.deger.html_name }}" id="{{ k.form.deger.id_for_label }}" class="form-control form-control-sm" placeholder="{{ g.deger }}" required></div>
+            <div class="col-sm-3"><label class="form-label small mb-0" for="{{ k.form.madde.id_for_label }}">Yönerge maddesi</label>
+              <input name="{{ k.form.madde.html_name }}" id="{{ k.form.madde.id_for_label }}" class="form-control form-control-sm" value="{{ g.madde }}" maxlength="20" required></div>
+            <div class="col-sm-6"><label class="form-label small mb-0" for="{{ k.form.dayanak.id_for_label }}">Dayanak</label>
+              <input name="{{ k.form.dayanak.html_name }}" id="{{ k.form.dayanak.id_for_label }}" class="form-control form-control-sm" maxlength="300" placeholder="Örn: Senato 20.05.2026 / 2026-20" required></div>
+            <div class="col-12"><button class="btn btn-sm btn-primary">Yeni sürümü kaydet</button></div>
+          </form>
+        </details>
+        {% endif %}
       </td>
-      <td>{{ g.madde }}</td>
-      <td class="text-end fw-semibold">{{ g.deger }}</td>
-      <td class="small">s{{ g.surum }}<br>{{ g.olusturulma|date:"d.m.Y" }}</td>
-      {% if user.koordinator_mu %}
-      <td style="min-width: 12rem">
-        <form method="post" action="{% url 'kural_guncelle' g.anahtar %}" class="input-group input-group-sm">
-          {% csrf_token %}
-          <input type="number" step="0.01" name="{{ k.form.deger.html_name }}" class="form-control" placeholder="{{ g.deger }}" required>
-          <button class="btn btn-outline-primary">Kaydet</button>
-        </form>
-      </td>
-      {% endif %}
+      <td class="text-nowrap">Md {{ g.madde }}</td>
+      <td class="text-end fw-semibold fs-5">{{ g.deger }}</td>
+      <td class="small">Sürüm {{ g.surum }} · {{ g.olusturulma|date:"d.m.Y" }}<br>
+        <span class="text-muted">{{ g.dayanak|default:"İlk kurulum (yönerge değeri)" }}</span></td>
     </tr>
     {% endwith %}
-  {% empty %}
-    <tr><td colspan="6" class="text-muted">Kural ayarı yok.</td></tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
+{% empty %}
+  <p class="text-muted">Kural ayarı yok.</p>
+{% endfor %}
 {% endblock %}

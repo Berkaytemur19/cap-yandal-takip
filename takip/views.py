@@ -460,7 +460,8 @@ def kural_ayarlari(request):
     gruplar = {}
     for ayar in KuralAyari.objects.select_related('olusturan'):  # program, anahtar, -sürüm sıralı
         gruplar.setdefault(ayar.anahtar, []).append(ayar)
-    kurallar = [{'guncel': s[0], 'eskiler': s[1:], 'form': KuralAyariForm(prefix=s[0].anahtar)}
+    kurallar = [{'guncel': s[0], 'eskiler': s[1:],
+                 'form': KuralAyariForm(prefix=s[0].anahtar, initial={'madde': s[0].madde})}
                 for s in gruplar.values()]
     return render(request, 'takip/kural_ayarlari.html', {'kurallar': kurallar})
 
@@ -475,13 +476,19 @@ def kural_guncelle(request, anahtar):
     if not form.is_valid():
         messages.error(request, _form_hatalari(form))
         return redirect('kural_ayarlari')
-    ayar = services.kural_ayari_belirle(
-        request.user, anahtar, guncel.program_turu, form.cleaned_data['deger'], guncel.aciklama, guncel.madde,
-    )
+    v = form.cleaned_data
+    try:
+        ayar = services.kural_ayari_belirle(
+            request.user, anahtar, guncel.program_turu, v['deger'], guncel.aciklama, v['madde'], v['dayanak'],
+        )
+    except services.IslemHatasi as hata:
+        messages.error(request, str(hata))
+        return redirect('kural_ayarlari')
     if ayar.pk == guncel.pk:
-        messages.info(request, 'Değer aynı; yeni sürüm oluşturulmadı.')
+        messages.info(request, 'Değer ve madde aynı; yeni sürüm oluşturulmadı.')
     else:
-        messages.success(request, f'{anahtar} = {ayar.deger} (sürüm {ayar.surum}). Eski sürüm korunuyor.')
+        messages.success(request, f'“{ayar.aciklama}” = {ayar.deger} (sürüm {ayar.surum}) kaydedildi. '
+                                  f'Eski sürüm ve geçmiş kontroller korunuyor; öğrenciler yeni değerle kontrol edildi.')
     return redirect('kural_ayarlari')
 
 
