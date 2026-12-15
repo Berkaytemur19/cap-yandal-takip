@@ -1,0 +1,88 @@
+/* ÇAP / Yandal Takip — Selçuk Üniversitesi kurumsal renkleri (lacivert-sarı) ile Bootstrap 5 teması.
+   Renkler tek yerden değişsin diye değişken olarak tanımlandı. */
+:root {
+  --su-lacivert: #0b2a5b;
+  --su-lacivert-koyu: #071d40;
+  --su-lacivert-acik: #e8edf6;
+  --su-sari: #f2b705;
+  --su-sari-koyu: #c99600;
+  --su-zemin: #f4f6fa;
+
+  --bs-primary: var(--su-lacivert);
+  --bs-primary-rgb: 11, 42, 91;
+  --bs-link-color: #123d80;
+  --bs-link-color-rgb: 18, 61, 128;
+  --bs-link-hover-color: var(--su-lacivert-koyu);
+  --bs-body-bg: var(--su-zemin);
+  --bs-border-radius: .45rem;
+  --bs-font-sans-serif: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+body { background: var(--su-zemin); min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1 0 auto; }
+
+/* Üst kurumsal şerit ve menü */
+.su-serit { background: var(--su-lacivert-koyu); color: #c9d4e8; font-size: .78rem; letter-spacing: .02em; }
+.su-serit strong { color: #fff; font-weight: 600; letter-spacing: .06em; }
+.su-menu { background: var(--su-lacivert); border-bottom: 4px solid var(--su-sari); }
+.su-menu .navbar-brand { font-weight: 700; letter-spacing: .01em; display: flex; align-items: center; gap: .55rem; }
+.su-amblem { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem;
+  border-radius: .35rem; background: var(--su-sari); color: var(--su-lacivert); font-weight: 800; font-size: .8rem; }
+.su-menu .nav-link { color: rgba(255,255,255,.85); border-bottom: 3px solid transparent; padding-bottom: .35rem; }
+.su-menu .nav-link:hover, .su-menu .nav-link:focus { color: #fff; }
+.su-menu .nav-link.active { color: #fff; border-bottom-color: var(--su-sari); }
+.su-menu .dropdown-menu { border-top: 3px solid var(--su-sari); }
+.su-menu .dropdown-item.active, .su-menu .dropdown-item:active { background: var(--su-lacivert); }
+.su-menu .nav-link { white-space: nowrap; font-size: .95rem; }
+@media (min-width: 992px) { .su-menu .navbar-nav .nav-link { padding-left: .6rem; padding-right: .6rem; } }
+.su-amblem-kucuk { width: 1.7rem; height: 1.7rem; border-radius: 50%; font-size: .78rem; margin-right: .25rem; }
+
+/* Düğmeler ve rozetler */
+.btn-primary { --bs-btn-bg: var(--su-lacivert); --bs-btn-border-color: var(--su-lacivert);
+  --bs-btn-hover-bg: var(--su-lacivert-koyu); --bs-btn-hover-border-color: var(--su-lacivert-koyu);
+  --bs-btn-active-bg: var(--su-lacivert-koyu); --bs-btn-active-border-color: var(--su-lacivert-koyu);
+  --bs-btn-disabled-bg: var(--su-lacivert); --bs-btn-disabled-border-color: var(--su-lacivert); }
+.btn-outline-primary { --bs-btn-color: var(--su-lacivert); --bs-btn-border-color: var(--su-lacivert);
+  --bs-btn-hover-bg: var(--su-lacivert); --bs-btn-hover-border-color: var(--su-lacivert);
+  --bs-btn-active-bg: var(--su-lacivert-koyu); --bs-btn-active-border-color: var(--su-lacivert-koyu); }
+.btn-sari { --bs-btn-color: var(--su-lacivert); --bs-btn-bg: var(--su-sari); --bs-btn-border-color: var(--su-sari);
+  --bs-btn-hover-color: var(--su-lacivert); --bs-btn-hover-bg: #ffc61a; --bs-btn-hover-border-color: #ffc61a;
+  --bs-btn-active-bg: var(--su-sari-koyu); --bs-btn-active-border-color: var(--su-sari-koyu); font-weight: 600; }
+.btn-outline-light { --bs-btn-hover-color: var(--su-lacivert); }
+.bg-primary { background-color: var(--su-lacivert) !important; }
+.text-primary { color: var(--su-lacivert) !important; }
+.border-primary { border-color: var(--su-lacivert) !important; }
+.form-control:focus, .form-select:focus { border-color: #5b7bb5; box-shadow: 0 0 0 .2rem rgba(11,42,91,.15); }
+.form-check-input:checked { background-color: var(--su-lacivert); border-color: var(--su-lacivert); }
+
+/* Başlıklar, kartlar, tablolar */
+h1, .h1, h2, .h2, h3, .h3 { color: var(--su-lacivert); }
+h1.h3 { font-weight: 700; padding-bottom: .35rem; border-bottom: 2px solid var(--su-sari); display: inline-block; margin-bottom: .9rem; }
+.card { border-color: #dfe4ee; box-shadow: 0 1px 2px rgba(11,42,91,.05); }
+.table { --bs-table-bg: #fff; border-color: #e3e7ef; }
+.table > thead th { background: var(--su-lacivert-acik); color: var(--su-lacivert); font-weight: 600; font-size: .85rem; border-bottom: 2px solid #c8d3e6; }
+.table-responsive { border-radius: var(--bs-border-radius); }
+details > summary { cursor: pointer; }
+.alert-info { --bs-alert-bg: var(--su-lacivert-acik); --bs-alert-color: var(--su-lacivert); --bs-alert-border-color: #c8d3e6; }
+
+/* Ana sayfa sayı kutuları */
+.su-sayi { border-left: 4px solid var(--su-sari); }
+.su-sayi .fs-2 { color: var(--su-lacivert); }
+
+/* Giriş sayfası */
+.su-giris { max-width: 920px; }
+.su-giris-panel { background: linear-gradient(160deg, var(--su-lacivert) 0%, var(--su-lacivert-koyu) 100%); color: #dfe7f5;
+  border-bottom: 4px solid var(--su-sari); }
+.su-giris-panel h1 { color: #fff; border: 0; }
+.su-giris-panel .su-cizgi { width: 3rem; height: 4px; background: var(--su-sari); border-radius: 2px; }
+
+/* Altbilgi */
+.su-altbilgi { background: var(--su-lacivert-koyu); color: #aebbd3; font-size: .8rem; border-top: 3px solid var(--su-sari); }
+.su-altbilgi strong { color: #fff; }
+
+/* Mobil: tablolar yatay kayar, formlar tam genişlik */
+@media (max-width: 575.98px) {
+  h1.h3 { font-size: 1.3rem; }
+  .table { font-size: .85rem; }
+  .su-serit .su-serit-uzun { display: none; }
+}

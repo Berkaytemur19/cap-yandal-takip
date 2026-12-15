@@ -6,18 +6,18 @@
 </p>
 
 <div class="row g-3 mb-4">
-  <div class="col-6 col-lg-3"><div class="card"><div class="card-body">
-    <div class="text-muted small">Aktif ÇAP öğrencisi</div><div class="fs-3 fw-semibold">{{ sayilar.cap }}</div>
+  <div class="col-6 col-lg-3"><div class="card su-sayi h-100"><div class="card-body">
+    <div class="text-muted small">Aktif ÇAP öğrencisi</div><div class="fs-2 fw-bold">{{ sayilar.cap }}</div>
   </div></div></div>
-  <div class="col-6 col-lg-3"><div class="card"><div class="card-body">
-    <div class="text-muted small">Aktif YDP öğrencisi</div><div class="fs-3 fw-semibold">{{ sayilar.ydp }}</div>
+  <div class="col-6 col-lg-3"><div class="card su-sayi h-100"><div class="card-body">
+    <div class="text-muted small">Aktif YDP öğrencisi</div><div class="fs-2 fw-bold">{{ sayilar.ydp }}</div>
   </div></div></div>
-  <div class="col-6 col-lg-3"><div class="card"><div class="card-body">
-    <div class="text-muted small">Onay bekleyen ders kaydı</div><div class="fs-3 fw-semibold">{{ sayilar.bekleyen }}</div>
+  <div class="col-6 col-lg-3"><div class="card su-sayi h-100"><div class="card-body">
+    <div class="text-muted small">Onay bekleyen ders kaydı</div><div class="fs-2 fw-bold">{{ sayilar.bekleyen }}</div>
     {% if user.koordinator_mu %}<a class="stretched-link small" href="{% url 'onay_bekleyenler' %}">İncele</a>{% endif %}
   </div></div></div>
-  <div class="col-6 col-lg-3"><div class="card"><div class="card-body">
-    <div class="text-muted small">Katalogdaki aktif ders</div><div class="fs-3 fw-semibold">{{ sayilar.aktif_ders }}</div>
+  <div class="col-6 col-lg-3"><div class="card su-sayi h-100"><div class="card-body">
+    <div class="text-muted small">Katalogdaki aktif ders</div><div class="fs-2 fw-bold">{{ sayilar.aktif_ders }}</div>
   </div></div></div>
 </div>
 
@@ -51,7 +51,7 @@
     <a class="btn btn-outline-primary" href="{% url 'ogrenci_ekle' %}">Öğrenci ekle</a>
     <a class="btn btn-outline-primary" href="{% url 'ders_katalogu' %}">Ders kataloğu</a>
   {% endif %}
-  <a class="btn btn-outline-secondary" href="{% url 'islem_gecmisi' %}">İşlem geçmişi</a>
+  <a class="btn btn-outline-primary" href="{% url 'islem_gecmisi' %}">İşlem geçmişi</a>
 </div>
 
 <h2 class="h5">Son işlemler</h2>

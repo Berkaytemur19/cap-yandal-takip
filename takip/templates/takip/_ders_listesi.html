@@ -17,7 +17,7 @@
 
 <div class="table-responsive">
 <table class="table bg-white align-middle">
-  <thead><tr><th>Yy</th><th>Kod</th><th>Ders</th><th class="text-end">AKTS</th><th>Durum</th><th>Denemeler (dönem · not · durum · onay)</th>{% if user.koordinator_mu %}<th></th>{% endif %}</tr></thead>
+  <thead><tr><th>Yy</th><th>Kod</th><th style="min-width: 11rem">Ders</th><th class="text-end">AKTS</th><th>Durum</th><th style="min-width: 16rem">Denemeler (dönem · not · durum · onay)</th>{% if user.koordinator_mu %}<th></th>{% endif %}</tr></thead>
   <tbody>
   {% for k in kalemler %}
     {% with d=k.ozet_durum %}

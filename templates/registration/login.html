@@ -1,12 +1,20 @@
 {% extends 'base.html' %}
-{% block baslik %}Giriş · ÇAP / Yandal Takip{% endblock %}
+{% block baslik %}Giriş{% endblock %}
 {% block icerik %}
-<div class="row justify-content-center">
-  <div class="col-md-5 col-lg-4">
-    <div class="card shadow-sm">
-      <div class="card-body p-4">
-        <h1 class="h4 mb-1">Giriş</h1>
-        <p class="text-muted small mb-4">Selçuk Üniv. Bilgisayar Müh. — ÇAP ve Yandal öğrenci takibi</p>
+<div class="su-giris mx-auto my-lg-4">
+  <div class="card overflow-hidden shadow-sm">
+    <div class="row g-0">
+      <div class="col-md-6 su-giris-panel p-4 p-lg-5 d-flex flex-column justify-content-center">
+        <div class="small text-uppercase" style="letter-spacing:.12em">Selçuk Üniversitesi</div>
+        <h1 class="h3 mt-2 mb-3">Çift Anadal ve Yandal<br>Öğrenci Takip Sistemi</h1>
+        <div class="su-cizgi mb-3"></div>
+        <p class="mb-2">Teknoloji Fakültesi · Bilgisayar Mühendisliği Bölümü</p>
+        <p class="small mb-0" style="color:#b9c6de">Kabul edilmiş ÇAP ve YDP öğrencilerinin ders, not, belge ve yönerge
+          kurallarının takibi. Koordinatör yönetir, bölüm başkanı izler, öğrenci kendi bilgilerini görür.</p>
+      </div>
+      <div class="col-md-6 p-4 p-lg-5 bg-white">
+        <h2 class="h4 mb-1">Giriş</h2>
+        <p class="text-muted small mb-4">Kullanıcı adınız veya öğrenci numaranızla giriş yapın.</p>
         {% if form.non_field_errors %}
           <div class="alert alert-danger small">Kullanıcı adı veya şifre hatalı.</div>
         {% endif %}
@@ -14,17 +22,18 @@
           {% csrf_token %}
           <div class="mb-3">
             <label class="form-label" for="id_username">Kullanıcı adı / öğrenci no</label>
-            <input class="form-control" type="text" name="username" id="id_username" autofocus required
+            <input class="form-control" type="text" name="username" id="id_username" autofocus required autocomplete="username"
                    value="{{ form.username.value|default:'' }}">
           </div>
           <div class="mb-3">
             <label class="form-label" for="id_password">Şifre</label>
-            <input class="form-control" type="password" name="password" id="id_password" required>
+            <input class="form-control" type="password" name="password" id="id_password" required autocomplete="current-password">
           </div>
           <input type="hidden" name="next" value="{{ next }}">
           <button class="btn btn-primary w-100">Giriş yap</button>
         </form>
-        <p class="text-muted small mt-3 mb-0">Hesabınızı koordinatör açar. Kendi kendine kayıt yoktur.</p>
+        <p class="text-muted small mt-3 mb-0">Hesabınızı koordinatör açar; kendi kendine kayıt yoktur.
+          Art arda 5 hatalı denemede giriş 30 dakika engellenir.</p>
       </div>
     </div>
   </div>

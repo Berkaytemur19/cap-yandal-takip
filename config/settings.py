@@ -143,6 +143,8 @@ USE_TZ = True
 STATIC_URL = 'static/'
 # `manage.py collectstatic` dosyaları buraya toplar; canlı sunucu /static/ adresini bu klasöre bağlar.
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+# Projenin kendi statik dosyaları (kurumsal tema: static/css/selcuk.css).
+STATICFILES_DIRS = [BASE_DIR / 'static']
 
 # Yüklenen belgeler web kökü dışında tutulur.
 # MEDIA_URL bilerek tanımlanmıyor: dosyalar yalnızca yetki kontrollü view (belge_dosyasi) ile sunulur.
