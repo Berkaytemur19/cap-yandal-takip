@@ -21,4 +21,5 @@ if [ "$DEMO_VERISI" = "1" ]; then
     python manage.py seed_demo --canli
 fi
 
-exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --access-logfile - --error-logfile -
+# gthread: tarayıcının önceden açıp boş beklettiği bağlantı sunucuyu kilitlemesin (sync işçide 30 sn sonra 500 veriyordu).
+exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --worker-class gthread --threads 4 --access-logfile - --error-logfile -
